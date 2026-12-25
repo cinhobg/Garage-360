@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado do usuário e preferências da garagem.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "currency": { "type": "string", "enum": ["BRL"] },
+        "sampleLoaded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "currency", "sampleLoaded", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Veículo cadastrado pelo usuário (carro elétrico, GNV ou combustível líquido; moto elétrica ou combustível líquido).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["car", "motorcycle"] },
+        "propulsion": { "type": "string", "enum": ["electric", "cng", "liquid"] },
+        "defaultFuel": { "type": "string", "enum": ["gasoline", "ethanol", "diesel", "flex", "cng", "electric"] },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "year": { "type": "number" },
+        "plate": { "type": "string", "minLength": 0, "maxLength": 12 },
+        "color": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "currentOdometer": { "type": "number" },
+        "tankCapacity": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "type", "propulsion", "defaultFuel", "brand", "model", "year", "plate", "color", "currentOdometer", "tankCapacity", "notes", "createdAt", "updatedAt"]
+    },
+    "FuelLog": {
+      "title": "FuelLog",
+      "description": "Registro de abastecimento (combustível líquido, GNV) ou recarga elétrica (kWh).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "odometer": { "type": "number" },
+        "energyType": { "type": "string", "enum": ["gasoline", "ethanol", "diesel", "cng", "electric"] },
+        "unit": { "type": "string", "enum": ["L", "m3", "kWh"] },
+        "quantity": { "type": "number" },
+        "pricePerUnit": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "fullTank": { "type": "boolean" },
+        "chargeType": { "type": "string", "enum": ["", "home", "public_ac", "fast_dc"] },
+        "batteryStart": { "type": "number" },
+        "batteryEnd": { "type": "number" },
+        "station": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "vehicleId", "date", "odometer", "energyType", "unit", "quantity", "pricePerUnit", "totalCost", "fullTank", "chargeType", "batteryStart", "batteryEnd", "station", "notes", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Gasto avulso relacionado ao veículo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "enum": ["parking", "toll", "wash", "insurance", "financing", "accessory", "fine", "other"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "odometer": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "vehicleId", "date", "category", "title", "amount", "odometer", "notes", "createdAt", "updatedAt"]
+    },
+    "Maintenance": {
+      "title": "Maintenance",
+      "description": "Registro de manutenção preventiva, corretiva ou inspeção.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "odometer": { "type": "number" },
+        "type": { "type": "string", "enum": ["preventive", "corrective", "inspection"] },
+        "category": { "type": "string", "enum": ["oil", "tires", "brakes", "battery", "ev_service", "cng_inspection", "chain", "suspension", "filters", "electrical", "belt", "other"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cost": { "type": "number" },
+        "workshop": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "vehicleId", "date", "odometer", "type", "category", "title", "cost", "workshop", "notes", "createdAt", "updatedAt"]
+    },
+    "TaxRecord": {
+      "title": "TaxRecord",
+      "description": "Impostos e documentação veicular (IPVA, licenciamento, inspeção GNV, multas).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["ipva", "licensing", "mandatory_insurance", "cng_csv", "fine", "other"] },
+        "referenceYear": { "type": "number" },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["pending", "paid"] },
+        "paidDate": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "installment": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "vehicleId", "title", "category", "referenceYear", "amount", "dueDate", "status", "paidDate", "installment", "notes", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Lembrete de manutenção preventiva por quilometragem e/ou data.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["oil", "tires", "brakes", "battery", "ev_service", "cng_inspection", "chain", "suspension", "filters", "electrical", "belt", "other"] },
+        "triggerType": { "type": "string", "enum": ["odometer", "date", "both"] },
+        "targetOdometer": { "type": "number" },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "intervalKm": { "type": "number" },
+        "intervalMonths": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "completedAt": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "vehicleId", "title", "category", "triggerType", "targetOdometer", "dueDate", "intervalKm", "intervalMonths", "status", "completedAt", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado do usuário autenticado (PII isolada ao proprietário)."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Frota pessoal de carros e motos do usuário."
+    },
+    "/fuelLogs/{logId}": {
+      "schema": { "$ref": "#/entities/FuelLog" },
+      "description": "Abastecimentos líquidos, GNV e recargas elétricas vinculados ao veículo."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Gastos avulsos vinculados ao veículo."
+    },
+    "/maintenances/{maintenanceId}": {
+      "schema": { "$ref": "#/entities/Maintenance" },
+      "description": "Histórico de manutenções e inspeções vinculado ao veículo."
+    },
+    "/taxes/{taxId}": {
+      "schema": { "$ref": "#/entities/TaxRecord" },
+      "description": "Impostos e documentação veicular com controle de vencimento e status."
+    },
+    "/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "Lembretes de manutenção por odômetro e/ou data com suporte a recorrência."
+    }
+  }
+}

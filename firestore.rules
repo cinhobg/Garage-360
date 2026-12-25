@@ -1,0 +1,358 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && ownerId == request.auth.uid;
+    }
+
+    function isStrLen(val, min, max) {
+      return val is string && val.size() >= min && val.size() <= max;
+    }
+
+    function isNumRange(val, min, max) {
+      return (val is int || val is float) && val >= min && val <= max;
+    }
+
+    function isDateStr(val) {
+      return isStrLen(val, 10, 10) && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOptionalDateStr(val) {
+      return val is string && (val.size() == 0 || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function isVehicleOwner(vehicleId) {
+      return exists(/databases/$(database)/documents/vehicles/$(vehicleId))
+        && get(/databases/$(database)/documents/vehicles/$(vehicleId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'email', 'currency', 'sampleLoaded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'email', 'currency', 'sampleLoaded', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.displayName, 1, 100)
+        && isStrLen(data.email, 3, 160)
+        && data.currency == 'BRL'
+        && data.sampleLoaded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'type', 'propulsion', 'defaultFuel', 'brand', 'model', 'year', 'plate', 'color', 'currentOdometer', 'tankCapacity', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'type', 'propulsion', 'defaultFuel', 'brand', 'model', 'year', 'plate', 'color', 'currentOdometer', 'tankCapacity', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.name, 1, 80)
+        && data.type in ['car', 'motorcycle']
+        && data.propulsion in ['electric', 'cng', 'liquid']
+        && data.defaultFuel in ['gasoline', 'ethanol', 'diesel', 'flex', 'cng', 'electric']
+        && isStrLen(data.brand, 1, 60)
+        && isStrLen(data.model, 1, 80)
+        && isNumRange(data.year, 1950, 2035)
+        && isStrLen(data.plate, 0, 12)
+        && isStrLen(data.color, 0, 40)
+        && isNumRange(data.currentOdometer, 0, 9999999)
+        && isNumRange(data.tankCapacity, 0, 500)
+        && isStrLen(data.notes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFuelLog(data) {
+      return data.keys().hasAll(['ownerId', 'vehicleId', 'date', 'odometer', 'energyType', 'unit', 'quantity', 'pricePerUnit', 'totalCost', 'fullTank', 'chargeType', 'batteryStart', 'batteryEnd', 'station', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vehicleId', 'date', 'odometer', 'energyType', 'unit', 'quantity', 'pricePerUnit', 'totalCost', 'fullTank', 'chargeType', 'batteryStart', 'batteryEnd', 'station', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.vehicleId)
+        && isDateStr(data.date)
+        && isNumRange(data.odometer, 0, 9999999)
+        && data.energyType in ['gasoline', 'ethanol', 'diesel', 'cng', 'electric']
+        && data.unit in ['L', 'm3', 'kWh']
+        && isNumRange(data.quantity, 0.01, 1000)
+        && isNumRange(data.pricePerUnit, 0, 500)
+        && isNumRange(data.totalCost, 0, 100000)
+        && data.fullTank is bool
+        && data.chargeType in ['', 'home', 'public_ac', 'fast_dc']
+        && isNumRange(data.batteryStart, 0, 100)
+        && isNumRange(data.batteryEnd, 0, 100)
+        && isStrLen(data.station, 0, 100)
+        && isStrLen(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['ownerId', 'vehicleId', 'date', 'category', 'title', 'amount', 'odometer', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vehicleId', 'date', 'category', 'title', 'amount', 'odometer', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.vehicleId)
+        && isDateStr(data.date)
+        && data.category in ['parking', 'toll', 'wash', 'insurance', 'financing', 'accessory', 'fine', 'other']
+        && isStrLen(data.title, 1, 100)
+        && isNumRange(data.amount, 0.01, 1000000)
+        && isNumRange(data.odometer, 0, 9999999)
+        && isStrLen(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaintenance(data) {
+      return data.keys().hasAll(['ownerId', 'vehicleId', 'date', 'odometer', 'type', 'category', 'title', 'cost', 'workshop', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vehicleId', 'date', 'odometer', 'type', 'category', 'title', 'cost', 'workshop', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.vehicleId)
+        && isDateStr(data.date)
+        && isNumRange(data.odometer, 0, 9999999)
+        && data.type in ['preventive', 'corrective', 'inspection']
+        && data.category in ['oil', 'tires', 'brakes', 'battery', 'ev_service', 'cng_inspection', 'chain', 'suspension', 'filters', 'electrical', 'belt', 'other']
+        && isStrLen(data.title, 1, 120)
+        && isNumRange(data.cost, 0, 1000000)
+        && isStrLen(data.workshop, 0, 100)
+        && isStrLen(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTaxRecord(data) {
+      return data.keys().hasAll(['ownerId', 'vehicleId', 'title', 'category', 'referenceYear', 'amount', 'dueDate', 'status', 'paidDate', 'installment', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vehicleId', 'title', 'category', 'referenceYear', 'amount', 'dueDate', 'status', 'paidDate', 'installment', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.vehicleId)
+        && isStrLen(data.title, 1, 120)
+        && data.category in ['ipva', 'licensing', 'mandatory_insurance', 'cng_csv', 'fine', 'other']
+        && isNumRange(data.referenceYear, 2000, 2100)
+        && isNumRange(data.amount, 0, 1000000)
+        && isDateStr(data.dueDate)
+        && data.status in ['pending', 'paid']
+        && isOptionalDateStr(data.paidDate)
+        && isStrLen(data.installment, 0, 30)
+        && isStrLen(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data) {
+      return data.keys().hasAll(['ownerId', 'vehicleId', 'title', 'category', 'triggerType', 'targetOdometer', 'dueDate', 'intervalKm', 'intervalMonths', 'status', 'completedAt', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vehicleId', 'title', 'category', 'triggerType', 'targetOdometer', 'dueDate', 'intervalKm', 'intervalMonths', 'status', 'completedAt', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.vehicleId)
+        && isStrLen(data.title, 1, 120)
+        && data.category in ['oil', 'tires', 'brakes', 'battery', 'ev_service', 'cng_inspection', 'chain', 'suspension', 'filters', 'electrical', 'belt', 'other']
+        && data.triggerType in ['odometer', 'date', 'both']
+        && isNumRange(data.targetOdometer, 0, 9999999)
+        && isOptionalDateStr(data.dueDate)
+        && isNumRange(data.intervalKm, 0, 500000)
+        && isNumRange(data.intervalMonths, 0, 120)
+        && data.status in ['active', 'completed']
+        && isOptionalDateStr(data.completedAt)
+        && isStrLen(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private User Profile (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'currency', 'sampleLoaded', 'updatedAt'])
+        );
+      allow delete: if isValidId(userId) && isOwner(existing().ownerId);
+    }
+
+    // Vehicles
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update odometer only
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentOdometer', 'updatedAt']) ||
+          // Action: Full edit
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'propulsion', 'defaultFuel', 'brand', 'model', 'year', 'plate', 'color', 'currentOdometer', 'tankCapacity', 'notes', 'updatedAt'])
+        );
+      allow delete: if isValidId(vehicleId) && isOwner(existing().ownerId);
+    }
+
+    // Fuel & Charging Logs
+    match /fuelLogs/{logId} {
+      allow get: if isValidId(logId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidFuelLog(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isVehicleOwner(incoming().vehicleId);
+      allow update: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidFuelLog(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'odometer', 'energyType', 'unit', 'quantity', 'pricePerUnit', 'totalCost', 'fullTank', 'chargeType', 'batteryStart', 'batteryEnd', 'station', 'notes', 'updatedAt']);
+      allow delete: if isValidId(logId) && isOwner(existing().ownerId);
+    }
+
+    // Expenses
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isVehicleOwner(incoming().vehicleId);
+      allow update: if isVerifiedUser()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'category', 'title', 'amount', 'odometer', 'notes', 'updatedAt']);
+      allow delete: if isValidId(expenseId) && isOwner(existing().ownerId);
+    }
+
+    // Maintenances
+    match /maintenances/{maintenanceId} {
+      allow get: if isValidId(maintenanceId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(maintenanceId)
+        && isValidMaintenance(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isVehicleOwner(incoming().vehicleId);
+      allow update: if isVerifiedUser()
+        && isValidId(maintenanceId)
+        && isValidMaintenance(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'odometer', 'type', 'category', 'title', 'cost', 'workshop', 'notes', 'updatedAt']);
+      allow delete: if isValidId(maintenanceId) && isOwner(existing().ownerId);
+    }
+
+    // Taxes & Documentation
+    match /taxes/{taxId} {
+      allow get: if isValidId(taxId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(taxId)
+        && isValidTaxRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isVehicleOwner(incoming().vehicleId);
+      allow update: if isVerifiedUser()
+        && isValidId(taxId)
+        && isValidTaxRecord(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Toggle payment status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidDate', 'updatedAt']) ||
+          // Action: Full edit
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'referenceYear', 'amount', 'dueDate', 'status', 'paidDate', 'installment', 'notes', 'updatedAt'])
+        );
+      allow delete: if isValidId(taxId) && isOwner(existing().ownerId);
+    }
+
+    // Maintenance Reminders
+    match /reminders/{reminderId} {
+      allow get: if isValidId(reminderId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidReminder(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isVehicleOwner(incoming().vehicleId);
+      allow update: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidReminder(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().createdAt == existing().createdAt
+        && existing().status == 'active'
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Complete reminder (terminal state)
+          (incoming().status == 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt'])) ||
+          // Action: Edit active reminder
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'triggerType', 'targetOdometer', 'dueDate', 'intervalKm', 'intervalMonths', 'notes', 'updatedAt']))
+        );
+      allow delete: if isValidId(reminderId) && isOwner(existing().ownerId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Garagem360",
+  "description": "Controle completo de veículos (carros elétricos, GNV e combustível líquido, motos elétricas e a combustão): consumo, gastos, manutenções, impostos e lembretes sincronizados na nuvem.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
