@@ -80,7 +80,13 @@ export const VehiclePhotoModal: React.FC<VehiclePhotoModalProps> = ({
     setSaving(true);
     setError('');
     try {
-      await saveVehiclePhoto(uid, vehicle.id, mode, mode === 'custom' ? photoData : '');
+      await saveVehiclePhoto(
+        uid,
+        vehicle.id,
+        mode,
+        mode === 'custom' ? photoData : '',
+        Boolean(currentPhoto)
+      );
       onNotify(
         mode === 'custom'
           ? 'Foto do veículo salva na nuvem.'
@@ -90,7 +96,16 @@ export const VehiclePhotoModal: React.FC<VehiclePhotoModalProps> = ({
       );
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível salvar a foto.');
+      const raw = err instanceof Error ? err.message : '';
+      if (raw.includes('permission') || raw.includes('PERMISSION_DENIED')) {
+        setError('Sem permissão para salvar a foto agora. Recarregue a página e tente novamente.');
+      } else if (raw.includes('quota') || raw.includes('Quota')) {
+        setError('Limite diário do banco de dados atingido. Tente novamente mais tarde.');
+      } else if (raw && !raw.startsWith('{')) {
+        setError(raw);
+      } else {
+        setError('Não foi possível salvar a foto na nuvem. Tente novamente.');
+      }
     } finally {
       setSaving(false);
     }

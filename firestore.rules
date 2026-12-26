@@ -380,7 +380,10 @@ service cloud.firestore {
 
     // Vehicle Photos & Display Mode (isolated from vehicles doc to keep odometer writes compact)
     match /vehiclePhotos/{vehicleId} {
-      allow get: if isValidId(vehicleId) && isOwner(existing().ownerId);
+      allow get: if isValidId(vehicleId) && (
+        (resource != null && isOwner(existing().ownerId))
+        || (resource == null && isSignedIn() && isVehicleOwner(vehicleId))
+      );
       allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
       allow create: if isVerifiedUser()
         && isValidId(vehicleId)

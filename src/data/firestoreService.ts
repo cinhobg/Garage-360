@@ -194,7 +194,8 @@ export async function saveVehiclePhoto(
   uid: string,
   vehicleId: string,
   mode: VehiclePhotoMode,
-  photoData: string
+  photoData: string,
+  hasExisting?: boolean
 ): Promise<void> {
   const safeData = mode === 'custom' ? photoData.trim() : '';
   if (mode === 'custom' && (!safeData || !isValidPhotoData(safeData))) {
@@ -202,8 +203,9 @@ export async function saveVehiclePhoto(
   }
   const ref = doc(db, 'vehiclePhotos', vehicleId);
   try {
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
+    const exists =
+      typeof hasExisting === 'boolean' ? hasExisting : (await getDoc(ref)).exists();
+    if (exists) {
       await updateDoc(ref, {
         mode,
         photoData: safeData,
