@@ -35,6 +35,7 @@ import {
   UNIT_LABELS,
   Vehicle,
   VEHICLE_TYPE_LABELS,
+  VehiclePhoto,
 } from '../../types';
 import {
   computeFuelMetrics,
@@ -54,6 +55,7 @@ import { VehicleImage } from '../VehicleImage';
 
 interface DashboardViewProps {
   vehicles: Vehicle[];
+  vehiclePhotos: VehiclePhoto[];
   selectedVehicleId: string;
   fuelLogs: FuelLog[];
   expenses: Expense[];
@@ -69,6 +71,7 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   vehicles,
+  vehiclePhotos,
   selectedVehicleId,
   fuelLogs,
   expenses,
@@ -83,6 +86,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const isFiltered = selectedVehicleId !== 'all';
   const activeVehicle = vehicles.find((v) => v.id === selectedVehicleId);
+  const activePhoto = activeVehicle
+    ? vehiclePhotos.find((p) => p.vehicleId === activeVehicle.id)
+    : undefined;
 
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles]);
 
@@ -332,6 +338,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <VehicleImage
               type={activeVehicle.type}
               propulsion={activeVehicle.propulsion}
+              brand={activeVehicle.brand}
+              model={activeVehicle.model}
+              mode={activePhoto?.mode}
+              photoData={activePhoto?.photoData}
               alt={`${activeVehicle.brand} ${activeVehicle.model}`}
               className="h-full w-full"
             />

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Bike, Car, Gauge, Pencil, Plus, RefreshCw, Trash2, Zap } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Bike, Camera, Car, Gauge, Pencil, Plus, RefreshCw, Trash2, Zap } from 'lucide-react';
 import {
   createVehicle,
   deleteVehicleCascade,
@@ -21,15 +21,18 @@ import {
   TaxRecord,
   Vehicle,
   VEHICLE_TYPE_LABELS,
+  VehiclePhoto,
   VehicleType,
 } from '../../types';
 import { formatKm, formatNumber } from '../../utils/format';
 import { Modal } from '../Modal';
 import { VehicleImage } from '../VehicleImage';
+import { VehiclePhotoModal } from '../VehiclePhotoModal';
 
 interface VehiclesViewProps {
   uid: string;
   vehicles: Vehicle[];
+  vehiclePhotos: VehiclePhoto[];
   selectedVehicleId: string;
   onSelectVehicle: (id: string) => void;
   fuelLogs: FuelLog[];
@@ -59,6 +62,7 @@ const emptyForm: VehicleInput = {
 export const VehiclesView: React.FC<VehiclesViewProps> = ({
   uid,
   vehicles,
+  vehiclePhotos,
   selectedVehicleId,
   onSelectVehicle,
   fuelLogs,
@@ -80,6 +84,12 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const [photoTarget, setPhotoTarget] = useState<Vehicle | null>(null);
+  const photoMap = useMemo(
+    () => new Map(vehiclePhotos.map((p) => [p.vehicleId, p])),
+    [vehiclePhotos]
+  );
 
   const lastSignalRef = React.useRef(openCreateSignal);
   React.useEffect(() => {
@@ -268,13 +278,26 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="aspect-[16/9] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="relative aspect-[16/9] bg-slate-100 dark:bg-slate-800 overflow-hidden">
                   <VehicleImage
                     type={v.type}
                     propulsion={v.propulsion}
+                    brand={v.brand}
+                    model={v.model}
+                    mode={photoMap.get(v.id)?.mode}
+                    photoData={photoMap.get(v.id)?.photoData}
                     alt={`${v.brand} ${v.model}`}
                     className="h-full w-full"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setPhotoTarget(v)}
+                    title="Alterar foto do veículo"
+                    className="absolute top-2.5 right-2.5 min-h-[34px] inline-flex items-center gap-1.5 rounded-lg bg-slate-900/70 hover:bg-slate-900/85 backdrop-blur-sm px-2.5 text-xs font-medium text-white transition-colors cursor-pointer"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>{photoMap.get(v.id)?.mode === 'custom' ? 'Trocar foto' : 'Foto'}</span>
+                  </button>
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div>
@@ -700,6 +723,16 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </button>
         </div>
       </Modal>
+
+      {/* Vehicle Photo Modal */}
+      <VehiclePhotoModal
+        open={!!photoTarget}
+        uid={uid}
+        vehicle={photoTarget}
+        currentPhoto={photoTarget ? photoMap.get(photoTarget.id) : undefined}
+        onClose={() => setPhotoTarget(null)}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

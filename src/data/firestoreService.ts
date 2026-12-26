@@ -24,8 +24,10 @@ import {
   TaxRecord,
   UserProfile,
   Vehicle,
+  VehiclePhotoMode,
 } from '../types';
 import { addMonthsISO, todayISO } from '../utils/format';
+import { isValidPhotoData } from '../utils/image';
 
 function clip(value: string | undefined, max: number): string {
   return (value ?? '').trim().slice(0, max);
@@ -179,10 +181,54 @@ export async function deleteVehicleCascade(
     related.maintenances.filter((i) => i.vehicleId === vehicleId).forEach((i) => batch.delete(doc(db, 'maintenances', i.id)));
     related.taxes.filter((i) => i.vehicleId === vehicleId).forEach((i) => batch.delete(doc(db, 'taxes', i.id)));
     related.reminders.filter((i) => i.vehicleId === vehicleId).forEach((i) => batch.delete(doc(db, 'reminders', i.id)));
+    batch.delete(doc(db, 'vehiclePhotos', vehicleId));
     batch.delete(doc(db, 'vehicles', vehicleId));
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `vehicles/${vehicleId}`);
+  }
+}
+
+// --- Vehicle Photos ---
+export async function saveVehiclePhoto(
+  uid: string,
+  vehicleId: string,
+  mode: VehiclePhotoMode,
+  photoData: string
+): Promise<void> {
+  const safeData = mode === 'custom' ? photoData.trim() : '';
+  if (mode === 'custom' && (!safeData || !isValidPhotoData(safeData))) {
+    throw new Error('Foto ou URL inválida.');
+  }
+  const ref = doc(db, 'vehiclePhotos', vehicleId);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        mode,
+        photoData: safeData,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        vehicleId,
+        mode,
+        photoData: safeData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `vehiclePhotos/${vehicleId}`);
+  }
+}
+
+export async function removeVehiclePhoto(vehicleId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'vehiclePhotos', vehicleId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `vehiclePhotos/${vehicleId}`);
   }
 }
 

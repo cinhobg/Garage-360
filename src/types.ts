@@ -80,6 +80,18 @@ export interface Vehicle {
   updatedAt?: Timestamp;
 }
 
+export type VehiclePhotoMode = 'icon' | 'generic' | 'custom';
+
+export interface VehiclePhoto {
+  id: string;
+  ownerId: string;
+  vehicleId: string;
+  mode: VehiclePhotoMode;
+  photoData: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export interface FuelLog {
   id: string;
   ownerId: string;
@@ -367,4 +379,5 @@ export const FIELD_LIMITS = {
   installment: 30,
   reminderTitle: 120,
   notes: 400,
+  photoData: 180000,
 } as const;

@@ -43,6 +43,7 @@ import {
   Reminder,
   TaxRecord,
   Vehicle,
+  VehiclePhoto,
 } from './types';
 import { evaluateReminder, evaluateTax } from './utils/format';
 
@@ -73,6 +74,7 @@ function AppShell() {
   const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
   const [taxes, setTaxes] = useState<TaxRecord[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [vehiclePhotos, setVehiclePhotos] = useState<VehiclePhoto[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [loadingSample, setLoadingSample] = useState(false);
 
@@ -99,6 +101,7 @@ function AppShell() {
         setMaintenances([]);
         setTaxes([]);
         setReminders([]);
+        setVehiclePhotos([]);
         setDataLoading(false);
       }
     });
@@ -124,6 +127,7 @@ function AppShell() {
       subscribeCollection<Maintenance>('maintenances', uid, 200, setMaintenances),
       subscribeCollection<TaxRecord>('taxes', uid, 100, setTaxes),
       subscribeCollection<Reminder>('reminders', uid, 100, setReminders),
+      subscribeCollection<VehiclePhoto>('vehiclePhotos', uid, 50, setVehiclePhotos),
     ];
 
     return () => unsubs.forEach((fn) => fn());
@@ -378,6 +382,7 @@ function AppShell() {
           ) : view === 'dashboard' ? (
             <DashboardView
               vehicles={vehicles}
+              vehiclePhotos={vehiclePhotos}
               selectedVehicleId={selectedVehicleId}
               fuelLogs={fuelLogs}
               expenses={expenses}
@@ -394,6 +399,7 @@ function AppShell() {
             <VehiclesView
               uid={user.uid}
               vehicles={vehicles}
+              vehiclePhotos={vehiclePhotos}
               selectedVehicleId={selectedVehicleId}
               onSelectVehicle={setSelectedVehicleId}
               fuelLogs={fuelLogs}

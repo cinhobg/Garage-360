@@ -143,6 +143,20 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "vehicleId", "title", "category", "triggerType", "targetOdometer", "dueDate", "intervalKm", "intervalMonths", "status", "completedAt", "notes", "createdAt", "updatedAt"]
+    },
+    "VehiclePhoto": {
+      "title": "VehiclePhoto",
+      "description": "Foto personalizada ou preferência visual de exibição do veículo, armazenada separadamente para manter documentos de veículos compactos.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["icon", "generic", "custom"] },
+        "photoData": { "type": "string", "minLength": 0, "maxLength": 180000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "vehicleId", "mode", "photoData", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -173,6 +187,10 @@
     "/reminders/{reminderId}": {
       "schema": { "$ref": "#/entities/Reminder" },
       "description": "Lembretes de manutenção por odômetro e/ou data com suporte a recorrência."
+    },
+    "/vehiclePhotos/{vehicleId}": {
+      "schema": { "$ref": "#/entities/VehiclePhoto" },
+      "description": "Foto personalizada (comprimida ou URL) e modo de exibição visual do veículo."
     }
   }
 }

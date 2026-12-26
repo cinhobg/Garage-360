@@ -183,6 +183,29 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPhotoData(val) {
+      return val is string
+        && val.size() <= 180000
+        && (
+          val.size() == 0
+          || val.matches('^https?://\\S+$')
+          || val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    function isValidVehiclePhoto(data) {
+      return data.keys().hasAll(['ownerId', 'vehicleId', 'mode', 'photoData', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vehicleId', 'mode', 'photoData', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.vehicleId)
+        && data.mode in ['icon', 'generic', 'custom']
+        && isValidPhotoData(data.photoData)
+        && (data.mode == 'custom' ? data.photoData.size() > 0 : data.photoData.size() == 0)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Private User Profile (PII strictly isolated to owner)
@@ -353,6 +376,29 @@ service cloud.firestore {
           (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'triggerType', 'targetOdometer', 'dueDate', 'intervalKm', 'intervalMonths', 'notes', 'updatedAt']))
         );
       allow delete: if isValidId(reminderId) && isOwner(existing().ownerId);
+    }
+
+    // Vehicle Photos & Display Mode (isolated from vehicles doc to keep odometer writes compact)
+    match /vehiclePhotos/{vehicleId} {
+      allow get: if isValidId(vehicleId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehiclePhoto(incoming())
+        && incoming().vehicleId == vehicleId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isVehicleOwner(vehicleId);
+      allow update: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehiclePhoto(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'photoData', 'updatedAt']);
+      allow delete: if isValidId(vehicleId) && isOwner(existing().ownerId);
     }
   }
 }
