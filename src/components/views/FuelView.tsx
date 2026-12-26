@@ -56,6 +56,8 @@ export const FuelView: React.FC<FuelViewProps> = ({
   const [editing, setEditing] = useState<FuelLog | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [autoField, setAutoField] = useState<'qty' | 'price' | 'total' | null>(null);
+  const editedOrderRef = React.useRef<('qty' | 'price' | 'total')[]>([]);
 
   const defaultVehicle =
     vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
@@ -147,6 +149,8 @@ export const FuelView: React.FC<FuelViewProps> = ({
       station: '',
       notes: '',
     });
+    editedOrderRef.current = ['price'];
+    setAutoField(null);
     setFormError('');
     setModalOpen(true);
   };
@@ -177,6 +181,14 @@ export const FuelView: React.FC<FuelViewProps> = ({
       station: log.station,
       notes: log.notes,
     });
+    editedOrderRef.current = [
+      ...(log.quantity > 0 ? (['qty'] as const) : []),
+      ...(log.pricePerUnit > 0 ? (['price'] as const) : []),
+    ];
+    if (editedOrderRef.current.length < 2 && log.totalCost > 0) {
+      editedOrderRef.current.push('total');
+    }
+    setAutoField(null);
     setFormError('');
     setModalOpen(true);
   };
@@ -198,14 +210,58 @@ export const FuelView: React.FC<FuelViewProps> = ({
     }));
   };
 
-  const handleQtyOrPrice = (nextQty: number, nextPrice: number) => {
-    const total = Number((nextQty * nextPrice).toFixed(2));
-    setForm((prev) => ({ ...prev, quantity: nextQty, pricePerUnit: nextPrice, totalCost: total }));
-  };
+  const handleMetricChange = (field: 'qty' | 'price' | 'total', rawValue: string) => {
+    const parsed = rawValue === '' ? 0 : Number(rawValue);
+    const val = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 
-  const handleTotalChange = (nextTotal: number) => {
-    const price = form.quantity > 0 ? Number((nextTotal / form.quantity).toFixed(3)) : form.pricePerUnit;
-    setForm((prev) => ({ ...prev, totalCost: nextTotal, pricePerUnit: price }));
+    const nextQty = field === 'qty' ? val : form.quantity;
+    const nextPrice = field === 'price' ? val : form.pricePerUnit;
+    const nextTotal = field === 'total' ? val : form.totalCost;
+
+    if (val <= 0) {
+      editedOrderRef.current = editedOrderRef.current.filter((f) => f !== field);
+      setAutoField((af) => (af === field ? null : af));
+      setForm((prev) => ({
+        ...prev,
+        quantity: nextQty,
+        pricePerUnit: nextPrice,
+        totalCost: nextTotal,
+      }));
+      return;
+    }
+
+    const nextOrder = [
+      ...editedOrderRef.current.filter((f) => f !== field),
+      field,
+    ].slice(-2) as ('qty' | 'price' | 'total')[];
+    editedOrderRef.current = nextOrder;
+
+    let calcQty = nextQty;
+    let calcPrice = nextPrice;
+    let calcTotal = nextTotal;
+    let nextAuto: 'qty' | 'price' | 'total' | null = null;
+
+    if (nextOrder.length === 2) {
+      const pair = new Set(nextOrder);
+      if (!pair.has('total') && nextQty > 0 && nextPrice > 0) {
+        calcTotal = Number((nextQty * nextPrice).toFixed(2));
+        nextAuto = 'total';
+      } else if (!pair.has('qty') && nextTotal > 0 && nextPrice > 0) {
+        calcQty = Number((nextTotal / nextPrice).toFixed(2));
+        nextAuto = 'qty';
+      } else if (!pair.has('price') && nextTotal > 0 && nextQty > 0) {
+        calcPrice = Number((nextTotal / nextQty).toFixed(3));
+        nextAuto = 'price';
+      }
+    }
+
+    setAutoField(nextAuto);
+    setForm((prev) => ({
+      ...prev,
+      quantity: calcQty,
+      pricePerUnit: calcPrice,
+      totalCost: calcTotal,
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -520,8 +576,13 @@ export const FuelView: React.FC<FuelViewProps> = ({
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Quantidade ({UNIT_LABELS[form.unit]})
+              <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                <span>Quantidade ({UNIT_LABELS[form.unit]})</span>
+                {autoField === 'qty' && (
+                  <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                    calculado
+                  </span>
+                )}
               </label>
               <input
                 type="number"
@@ -530,15 +591,20 @@ export const FuelView: React.FC<FuelViewProps> = ({
                 max={1000}
                 required
                 value={form.quantity || ''}
-                onChange={(e) => handleQtyOrPrice(Number(e.target.value), form.pricePerUnit)}
+                onChange={(e) => handleMetricChange('qty', e.target.value)}
                 placeholder={isEV ? 'Ex.: 42.5' : 'Ex.: 38.0'}
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Preço por {UNIT_LABELS[form.unit]} (R$)
+              <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                <span>Preço por {UNIT_LABELS[form.unit]} (R$)</span>
+                {autoField === 'price' && (
+                  <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                    calculado
+                  </span>
+                )}
               </label>
               <input
                 type="number"
@@ -546,15 +612,20 @@ export const FuelView: React.FC<FuelViewProps> = ({
                 min={0}
                 max={500}
                 value={form.pricePerUnit || ''}
-                onChange={(e) => handleQtyOrPrice(form.quantity, Number(e.target.value))}
+                onChange={(e) => handleMetricChange('price', e.target.value)}
                 placeholder={isEV ? '0.89' : '6.19'}
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Valor total (R$)
+              <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                <span>Valor total (R$)</span>
+                {autoField === 'total' && (
+                  <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                    calculado
+                  </span>
+                )}
               </label>
               <input
                 type="number"
@@ -562,9 +633,12 @@ export const FuelView: React.FC<FuelViewProps> = ({
                 min={0}
                 max={100000}
                 value={form.totalCost || ''}
-                onChange={(e) => handleTotalChange(Number(e.target.value))}
+                onChange={(e) => handleMetricChange('total', e.target.value)}
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Preencha 2 campos e o 3º é calculado automaticamente.
+              </p>
             </div>
 
             {isEV && (
