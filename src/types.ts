@@ -1,4 +1,9 @@
 import { Timestamp } from 'firebase/firestore';
+import heroAuthImg from './assets/images/hero_garage_auth_1797976399065.jpg';
+import carElectricImg from './assets/images/vehicle_electric_car_1797976399218.jpg';
+import carCngImg from './assets/images/vehicle_cng_sedan_1797976399722.jpg';
+import motoElectricImg from './assets/images/vehicle_electric_moto_1797976400952.jpg';
+import motoLiquidImg from './assets/images/vehicle_motorcycle_1797976400156.jpg';
 
 export type VehicleType = 'car' | 'motorcycle';
 export type PropulsionType = 'electric' | 'cng' | 'liquid';
@@ -172,12 +177,12 @@ export type AppView =
   | 'reports';
 
 export const VEHICLE_IMAGES = {
-  heroAuth: '/src/assets/images/hero_garage_auth_1797976399065.jpg',
-  carElectric: '/src/assets/images/vehicle_electric_car_1797976399218.jpg',
-  carCng: '/src/assets/images/vehicle_cng_sedan_1797976399722.jpg',
-  carLiquid: '/src/assets/images/vehicle_cng_sedan_1797976399722.jpg',
-  motoElectric: '/src/assets/images/vehicle_electric_moto_1797976400952.jpg',
-  motoLiquid: '/src/assets/images/vehicle_motorcycle_1797976400156.jpg',
+  heroAuth: heroAuthImg,
+  carElectric: carElectricImg,
+  carCng: carCngImg,
+  carLiquid: carCngImg,
+  motoElectric: motoElectricImg,
+  motoLiquid: motoLiquidImg,
 };
 
 export function getVehicleImage(type: VehicleType, propulsion: PropulsionType): string {
