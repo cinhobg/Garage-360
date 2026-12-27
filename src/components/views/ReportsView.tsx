@@ -27,9 +27,8 @@ import {
   EXPENSE_CATEGORY_LABELS,
   FuelLog,
   Maintenance,
-  MAINTENANCE_CATEGORY_LABELS,
-  MAINTENANCE_TYPE_LABELS,
   MaintenanceCategory,
+  MaintenanceOption,
   MaintenanceType,
   TAX_CATEGORY_LABELS,
   TaxCategory,
@@ -49,6 +48,7 @@ import {
   monthLabelShort,
   todayISO,
 } from '../../utils/format';
+import { resolveMaintenanceOptions } from '../../utils/maintenanceOptions';
 
 type ReportTab = 'overview' | 'fuel' | 'maintenance' | 'taxes';
 type PeriodPreset = 'month' | '3m' | '6m' | 'year' | 'all' | 'custom';
@@ -60,6 +60,7 @@ interface ReportsViewProps {
   fuelLogs: FuelLog[];
   expenses: Expense[];
   maintenances: Maintenance[];
+  maintenanceOptions: MaintenanceOption[];
   taxes: TaxRecord[];
   onNotify: (msg: string) => void;
 }
@@ -118,9 +119,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   fuelLogs,
   expenses,
   maintenances,
+  maintenanceOptions,
   taxes,
   onNotify,
 }) => {
+  const typeOpts = useMemo(
+    () => resolveMaintenanceOptions(maintenanceOptions, 'type'),
+    [maintenanceOptions]
+  );
+  const categoryOpts = useMemo(
+    () => resolveMaintenanceOptions(maintenanceOptions, 'category'),
+    [maintenanceOptions]
+  );
   const [tab, setTab] = useState<ReportTab>('overview');
   const [preset, setPreset] = useState<PeriodPreset>('6m');
   const [customStart, setCustomStart] = useState(() => getPresetRange('6m').start);
@@ -286,12 +296,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
     return Array.from(map.entries())
       .map(([cat, data]) => ({
-        category: MAINTENANCE_CATEGORY_LABELS[cat],
+        category: categoryOpts.getLabel(cat),
         total: Number(data.cost.toFixed(2)),
         count: data.count,
       }))
       .sort((a, b) => b.total - a.total);
-  }, [scopedMaintenances]);
+  }, [scopedMaintenances, categoryOpts]);
 
   const mntByType = useMemo(() => {
     const map = new Map<MaintenanceType, { cost: number; count: number }>();
@@ -299,13 +309,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const cur = map.get(m.type) || { cost: 0, count: 0 };
       map.set(m.type, { cost: cur.cost + m.cost, count: cur.count + 1 });
     }
-    return (['preventive', 'corrective', 'inspection'] as MaintenanceType[]).map((t) => ({
+    const keys: string[] = [];
+    for (const opt of typeOpts.visible) {
+      if (!keys.includes(opt.key)) keys.push(opt.key);
+    }
+    for (const key of map.keys()) {
+      if (!keys.includes(key)) keys.push(key);
+    }
+    return keys.map((t) => ({
       type: t,
-      label: MAINTENANCE_TYPE_LABELS[t],
+      label: typeOpts.getLabel(t),
       cost: map.get(t)?.cost || 0,
       count: map.get(t)?.count || 0,
     }));
-  }, [scopedMaintenances]);
+  }, [scopedMaintenances, typeOpts]);
 
   // Taxes breakdown
   const taxByCategory = useMemo(() => {
@@ -362,8 +379,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           formatDateBR(i.date),
           vehicleMap.get(i.vehicleId)?.name || '',
           i.odometer,
-          MAINTENANCE_TYPE_LABELS[i.type],
-          MAINTENANCE_CATEGORY_LABELS[i.category],
+          typeOpts.getLabel(i.type),
+          categoryOpts.getLabel(i.category),
           i.title,
           i.cost.toFixed(2).replace('.', ','),
           i.workshop,
@@ -412,7 +429,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           'Manutenção',
           vehicleMap.get(i.vehicleId)?.name || '',
           i.title,
-          MAINTENANCE_TYPE_LABELS[i.type],
+          typeOpts.getLabel(i.type),
           i.cost.toFixed(2).replace('.', ','),
         ]),
         ...scopedTaxes.map((i) => [
@@ -746,7 +763,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* TAB: MAINTENANCE */}
       {tab === 'maintenance' && (
         <div className="space-y-5">
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className={`grid gap-3 ${mntByType.length > 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-3'}`}>
             {mntByType.map((item) => (
               <div
                 key={item.type}
@@ -818,7 +835,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {vehicleMap.get(m.vehicleId)?.name || '—'}
                         </td>
                         <td className="px-5 py-3 text-slate-500 dark:text-slate-400 hidden md:table-cell whitespace-nowrap">
-                          {MAINTENANCE_CATEGORY_LABELS[m.category]}
+                          {categoryOpts.getLabel(m.category)}
                         </td>
                         <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           {formatKm(m.odometer)}

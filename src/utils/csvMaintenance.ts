@@ -307,8 +307,22 @@ export function parseFlexibleNumber(value: string, isOdometer = false): number {
   return Number.isFinite(n) ? Math.max(0, Number(n.toFixed(2))) : 0;
 }
 
-export function inferMaintenanceType(raw: string): MaintenanceType {
+export interface MaintenanceOptionLookupItem {
+  key: string;
+  label: string;
+}
+
+export function inferMaintenanceType(
+  raw: string,
+  customTypes?: MaintenanceOptionLookupItem[]
+): MaintenanceType {
   const n = stripAccents(raw);
+  if (n && customTypes && customTypes.length > 0) {
+    const exact = customTypes.find(
+      (opt) => stripAccents(opt.label) === n || stripAccents(opt.key) === n
+    );
+    if (exact) return exact.key;
+  }
   if (n.includes('corret') || n.includes('quebra') || n.includes('reparo') || n.includes('consert') || n.includes('correct')) {
     return 'corrective';
   }
@@ -318,8 +332,26 @@ export function inferMaintenanceType(raw: string): MaintenanceType {
   return 'preventive';
 }
 
-export function inferMaintenanceCategory(rawCategory: string, rawTitle: string): MaintenanceCategory {
-  const n = `${stripAccents(rawCategory)} ${stripAccents(rawTitle)}`;
+export function inferMaintenanceCategory(
+  rawCategory: string,
+  rawTitle: string,
+  customCategories?: MaintenanceOptionLookupItem[]
+): MaintenanceCategory {
+  const catNorm = stripAccents(rawCategory);
+  if (catNorm && customCategories && customCategories.length > 0) {
+    const exact = customCategories.find(
+      (opt) => stripAccents(opt.label) === catNorm || stripAccents(opt.key) === catNorm
+    );
+    if (exact) return exact.key;
+  }
+  const n = `${catNorm} ${stripAccents(rawTitle)}`;
+  if (customCategories && customCategories.length > 0) {
+    const partial = customCategories.find((opt) => {
+      const lbl = stripAccents(opt.label);
+      return lbl.length >= 4 && catNorm.includes(lbl);
+    });
+    if (partial) return partial.key;
+  }
   if (n.includes('oleo') || n.includes('oil') || n.includes('lubrif')) return 'oil';
   if (n.includes('pneu') || n.includes('alinh') || n.includes('balanc') || n.includes('rodizio') || n.includes('tire')) return 'tires';
   if (n.includes('freio') || n.includes('pastilha') || n.includes('disco') || n.includes('brake')) return 'brakes';
@@ -334,7 +366,12 @@ export function inferMaintenanceCategory(rawCategory: string, rawTitle: string):
   return 'other';
 }
 
-export function buildPreviewRows(table: RawCsvTable, mapping: CsvColumnMapping): ParsedMaintenanceRow[] {
+export function buildPreviewRows(
+  table: RawCsvTable,
+  mapping: CsvColumnMapping,
+  customTypes?: MaintenanceOptionLookupItem[],
+  customCategories?: MaintenanceOptionLookupItem[]
+): ParsedMaintenanceRow[] {
   const get = (row: string[], idx: number) => (idx >= 0 && idx < row.length ? row[idx] : '');
 
   return table.rows
@@ -383,8 +420,8 @@ export function buildPreviewRows(table: RawCsvTable, mapping: CsvColumnMapping):
         selected: true,
         date,
         odometer: Math.min(9999999, Math.max(0, odometer)),
-        type: inferMaintenanceType(rawType),
-        category: inferMaintenanceCategory(rawCat, title),
+        type: inferMaintenanceType(rawType, customTypes),
+        category: inferMaintenanceCategory(rawCat, title, customCategories),
         title,
         quantity,
         unitPrice,

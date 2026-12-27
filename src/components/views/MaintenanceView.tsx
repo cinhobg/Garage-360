@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Pencil, Plus, Search, Trash2, Upload, Wrench } from 'lucide-react';
+import { Download, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, Wrench } from 'lucide-react';
 import {
   MaintenanceInput,
   removeMaintenance,
@@ -9,9 +9,9 @@ import {
 import {
   FIELD_LIMITS,
   Maintenance,
-  MAINTENANCE_CATEGORY_LABELS,
-  MAINTENANCE_TYPE_LABELS,
   MaintenanceCategory,
+  MaintenanceOption,
+  MaintenanceOptionKind,
   MaintenanceType,
   Vehicle,
 } from '../../types';
@@ -24,7 +24,9 @@ import {
   formatNumber,
   todayISO,
 } from '../../utils/format';
+import { resolveMaintenanceOptions } from '../../utils/maintenanceOptions';
 import { MaintenanceCsvModal } from '../MaintenanceCsvModal';
+import { MaintenanceOptionsModal } from '../MaintenanceOptionsModal';
 import { Modal } from '../Modal';
 
 interface MaintenanceViewProps {
@@ -32,6 +34,7 @@ interface MaintenanceViewProps {
   vehicles: Vehicle[];
   selectedVehicleId: string;
   maintenances: Maintenance[];
+  maintenanceOptions: MaintenanceOption[];
   onNotify: (msg: string) => void;
 }
 
@@ -40,12 +43,15 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   vehicles,
   selectedVehicleId,
   maintenances,
+  maintenanceOptions,
   onNotify,
 }) => {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | MaintenanceType>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [optionsModalOpen, setOptionsModalOpen] = useState(false);
+  const [optionsModalTab, setOptionsModalTab] = useState<MaintenanceOptionKind>('category');
   const [editing, setEditing] = useState<Maintenance | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -58,6 +64,25 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   const [nextMonthInterval, setNextMonthInterval] = useState(12);
 
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles]);
+  const typeOpts = useMemo(
+    () => resolveMaintenanceOptions(maintenanceOptions, 'type'),
+    [maintenanceOptions]
+  );
+  const categoryOpts = useMemo(
+    () => resolveMaintenanceOptions(maintenanceOptions, 'category'),
+    [maintenanceOptions]
+  );
+
+  React.useEffect(() => {
+    if (typeFilter !== 'all' && !typeOpts.visible.some((t) => t.key === typeFilter)) {
+      setTypeFilter('all');
+    }
+  }, [typeFilter, typeOpts.visible]);
+
+  const openOptionsModal = (tab: MaintenanceOptionKind) => {
+    setOptionsModalTab(tab);
+    setOptionsModalOpen(true);
+  };
 
   const [form, setForm] = useState<MaintenanceInput>({
     vehicleId: vehicles[0]?.id || '',
@@ -85,11 +110,12 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
           i.title.toLowerCase().includes(q) ||
           i.workshop.toLowerCase().includes(q) ||
           vName.includes(q) ||
-          MAINTENANCE_CATEGORY_LABELS[i.category].toLowerCase().includes(q)
+          categoryOpts.getLabel(i.category).toLowerCase().includes(q) ||
+          typeOpts.getLabel(i.type).toLowerCase().includes(q)
         );
       })
       .sort((a, b) => b.date.localeCompare(a.date) || b.odometer - a.odometer);
-  }, [maintenances, selectedVehicleId, typeFilter, search, vehicleMap]);
+  }, [maintenances, selectedVehicleId, typeFilter, search, vehicleMap, categoryOpts, typeOpts]);
 
   const totalCost = useMemo(() => filtered.reduce((s, i) => s + i.cost, 0), [filtered]);
 
@@ -97,12 +123,19 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
     const targetV = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
     if (!targetV) return;
     setEditing(null);
+    const preferredCat = targetV.propulsion === 'electric' ? 'ev_service' : 'oil';
+    const defaultCategory = categoryOpts.visible.some((c) => c.key === preferredCat)
+      ? preferredCat
+      : categoryOpts.visible[0]?.key || 'other';
+    const defaultType = typeOpts.visible.some((t) => t.key === 'preventive')
+      ? 'preventive'
+      : typeOpts.visible[0]?.key || 'preventive';
     setForm({
       vehicleId: targetV.id,
       date: todayISO(),
       odometer: targetV.currentOdometer,
-      type: 'preventive',
-      category: targetV.propulsion === 'electric' ? 'ev_service' : 'oil',
+      type: defaultType,
+      category: defaultCategory,
       title: '',
       quantity: 1,
       unitPrice: 0,
@@ -286,8 +319,8 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                     formatDateBR(item.date),
                     vehicleMap.get(item.vehicleId)?.name || '',
                     item.odometer,
-                    MAINTENANCE_TYPE_LABELS[item.type],
-                    MAINTENANCE_CATEGORY_LABELS[item.category],
+                    typeOpts.getLabel(item.type),
+                    categoryOpts.getLabel(item.category),
                     item.title,
                     String(qty).replace('.', ','),
                     unit.toFixed(2).replace('.', ','),
@@ -303,6 +336,14 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
           >
             <Download className="h-4 w-4" />
             Exportar CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => openOptionsModal('category')}
+            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+            Tipos e categorias
           </button>
           <button
             type="button"
@@ -351,18 +392,29 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
           />
         </div>
         <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 overflow-x-auto">
-          {(['all', 'preventive', 'corrective', 'inspection'] as const).map((t) => (
+          <button
+            type="button"
+            onClick={() => setTypeFilter('all')}
+            className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              typeFilter === 'all'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            Todas
+          </button>
+          {typeOpts.visible.map((t) => (
             <button
-              key={t}
+              key={t.key}
               type="button"
-              onClick={() => setTypeFilter(t)}
+              onClick={() => setTypeFilter(t.key)}
               className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                typeFilter === t
+                typeFilter === t.key
                   ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              {t === 'all' ? 'Todas' : MAINTENANCE_TYPE_LABELS[t]}
+              {t.label}
             </button>
           ))}
         </div>
@@ -390,9 +442,9 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                      <span>{MAINTENANCE_TYPE_LABELS[item.type]}</span>
+                      <span>{typeOpts.getLabel(item.type)}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{MAINTENANCE_CATEGORY_LABELS[item.category]}</span>
+                      <span>{categoryOpts.getLabel(item.category)}</span>
                       <span aria-hidden="true">·</span>
                       <span>{v?.name || 'Veículo'}</span>
                     </div>
@@ -487,31 +539,55 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Tipo
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Tipo
+                </label>
+                <button
+                  type="button"
+                  onClick={() => openOptionsModal('type')}
+                  className="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                >
+                  Editar
+                </button>
+              </div>
               <select
                 value={form.type}
                 onChange={(e) => setForm({ ...form, type: e.target.value as MaintenanceType })}
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
-                {(Object.keys(MAINTENANCE_TYPE_LABELS) as MaintenanceType[]).map((t) => (
-                  <option key={t} value={t}>{MAINTENANCE_TYPE_LABELS[t]}</option>
+                {typeOpts.visible.map((t) => (
+                  <option key={t.key} value={t.key}>{t.label}</option>
                 ))}
+                {!typeOpts.visible.some((t) => t.key === form.type) && (
+                  <option value={form.type}>{typeOpts.getLabel(form.type)}</option>
+                )}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Categoria
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Categoria
+                </label>
+                <button
+                  type="button"
+                  onClick={() => openOptionsModal('category')}
+                  className="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                >
+                  Editar
+                </button>
+              </div>
               <select
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value as MaintenanceCategory })}
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
-                {(Object.keys(MAINTENANCE_CATEGORY_LABELS) as MaintenanceCategory[]).map((cat) => (
-                  <option key={cat} value={cat}>{MAINTENANCE_CATEGORY_LABELS[cat]}</option>
+                {categoryOpts.visible.map((cat) => (
+                  <option key={cat.key} value={cat.key}>{cat.label}</option>
                 ))}
+                {!categoryOpts.visible.some((cat) => cat.key === form.category) && (
+                  <option value={form.category}>{categoryOpts.getLabel(form.category)}</option>
+                )}
               </select>
             </div>
             <div>
@@ -698,12 +774,22 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
         uid={uid}
         vehicles={vehicles}
         defaultVehicleId={selectedVehicleId === 'all' ? vehicles[0]?.id || '' : selectedVehicleId}
+        maintenanceOptions={maintenanceOptions}
         onImported={(count, vehicleName, updatedOdometer) => {
           const odoMsg = updatedOdometer
             ? ` Odômetro atualizado para ${formatKm(updatedOdometer)}.`
             : '';
           onNotify(`${count} ${count === 1 ? 'manutenção importada' : 'manutenções importadas'} para ${vehicleName}.${odoMsg}`);
         }}
+      />
+
+      <MaintenanceOptionsModal
+        open={optionsModalOpen}
+        initialTab={optionsModalTab}
+        onClose={() => setOptionsModalOpen(false)}
+        uid={uid}
+        options={maintenanceOptions}
+        onNotify={onNotify}
       />
     </div>
   );

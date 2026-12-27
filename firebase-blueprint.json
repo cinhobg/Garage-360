@@ -90,8 +90,8 @@
         "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "odometer": { "type": "number" },
-        "type": { "type": "string", "enum": ["preventive", "corrective", "inspection"] },
-        "category": { "type": "string", "enum": ["oil", "tires", "brakes", "battery", "ev_service", "cng_inspection", "chain", "suspension", "filters", "electrical", "belt", "other"] },
+        "type": { "type": "string", "minLength": 1, "maxLength": 50, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 50, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
         "quantity": { "type": "number" },
         "unitPrice": { "type": "number" },
@@ -132,7 +132,7 @@
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "category": { "type": "string", "enum": ["oil", "tires", "brakes", "battery", "ev_service", "cng_inspection", "chain", "suspension", "filters", "electrical", "belt", "other"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 50, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "triggerType": { "type": "string", "enum": ["odometer", "date", "both"] },
         "targetOdometer": { "type": "number" },
         "dueDate": { "type": "string", "minLength": 0, "maxLength": 10 },
@@ -159,6 +159,21 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "vehicleId", "mode", "photoData", "createdAt", "updatedAt"]
+    },
+    "MaintenanceOption": {
+      "title": "MaintenanceOption",
+      "description": "Tipo ou categoria personalizada (ou renomeada/oculta) para manutenções do usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["type", "category"] },
+        "key": { "type": "string", "minLength": 1, "maxLength": 50, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "key", "label", "hidden", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -193,6 +208,10 @@
     "/vehiclePhotos/{vehicleId}": {
       "schema": { "$ref": "#/entities/VehiclePhoto" },
       "description": "Foto personalizada (comprimida ou URL) e modo de exibição visual do veículo."
+    },
+    "/maintenanceOptions/{optionId}": {
+      "schema": { "$ref": "#/entities/MaintenanceOption" },
+      "description": "Tipos e categorias personalizáveis para registros de manutenção e lembretes."
     }
   }
 }

@@ -17,14 +17,15 @@ import {
 import {
   FIELD_LIMITS,
   getReminderPresets,
-  MAINTENANCE_CATEGORY_LABELS,
   MaintenanceCategory,
+  MaintenanceOption,
   Reminder,
   REMINDER_TRIGGER_LABELS,
   ReminderTriggerType,
   Vehicle,
 } from '../../types';
 import { addMonthsISO, evaluateReminder, formatDateBR, formatKm, todayISO } from '../../utils/format';
+import { resolveMaintenanceOptions } from '../../utils/maintenanceOptions';
 import { Modal } from '../Modal';
 
 interface RemindersViewProps {
@@ -32,6 +33,7 @@ interface RemindersViewProps {
   vehicles: Vehicle[];
   selectedVehicleId: string;
   reminders: Reminder[];
+  maintenanceOptions: MaintenanceOption[];
   onNotify: (msg: string) => void;
 }
 
@@ -40,6 +42,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   vehicles,
   selectedVehicleId,
   reminders,
+  maintenanceOptions,
   onNotify,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'active' | 'completed'>('active');
@@ -55,6 +58,10 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   const [mntWorkshop, setMntWorkshop] = useState('');
 
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles]);
+  const categoryOpts = useMemo(
+    () => resolveMaintenanceOptions(maintenanceOptions, 'category'),
+    [maintenanceOptions]
+  );
 
   const [form, setForm] = useState<ReminderInput>({
     vehicleId: vehicles[0]?.id || '',
@@ -273,7 +280,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       </span>
                     </div>
                     <span className="text-slate-400 dark:text-slate-500 shrink-0">
-                      {MAINTENANCE_CATEGORY_LABELS[r.category]}
+                      {categoryOpts.getLabel(r.category)}
                     </span>
                   </div>
 
@@ -435,9 +442,12 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                 onChange={(e) => setForm({ ...form, category: e.target.value as MaintenanceCategory })}
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
-                {(Object.keys(MAINTENANCE_CATEGORY_LABELS) as MaintenanceCategory[]).map((cat) => (
-                  <option key={cat} value={cat}>{MAINTENANCE_CATEGORY_LABELS[cat]}</option>
+                {categoryOpts.visible.map((cat) => (
+                  <option key={cat.key} value={cat.key}>{cat.label}</option>
                 ))}
+                {!categoryOpts.visible.some((cat) => cat.key === form.category) && (
+                  <option value={form.category}>{categoryOpts.getLabel(form.category)}</option>
+                )}
               </select>
             </div>
 

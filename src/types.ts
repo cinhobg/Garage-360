@@ -22,9 +22,10 @@ export type ExpenseCategory =
   | 'fine'
   | 'other';
 
-export type MaintenanceType = 'preventive' | 'corrective' | 'inspection';
+export type DefaultMaintenanceType = 'preventive' | 'corrective' | 'inspection';
+export type MaintenanceType = DefaultMaintenanceType | (string & {});
 
-export type MaintenanceCategory =
+export type DefaultMaintenanceCategory =
   | 'oil'
   | 'tires'
   | 'brakes'
@@ -37,6 +38,20 @@ export type MaintenanceCategory =
   | 'electrical'
   | 'belt'
   | 'other';
+export type MaintenanceCategory = DefaultMaintenanceCategory | (string & {});
+
+export type MaintenanceOptionKind = 'type' | 'category';
+
+export interface MaintenanceOption {
+  id: string;
+  ownerId: string;
+  kind: MaintenanceOptionKind;
+  key: string;
+  label: string;
+  hidden: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
 
 export type TaxCategory =
   | 'ipva'
@@ -260,13 +275,13 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   other: 'Outros',
 };
 
-export const MAINTENANCE_TYPE_LABELS: Record<MaintenanceType, string> = {
+export const MAINTENANCE_TYPE_LABELS: Record<DefaultMaintenanceType, string> = {
   preventive: 'Preventiva',
   corrective: 'Corretiva',
   inspection: 'Inspeção',
 };
 
-export const MAINTENANCE_CATEGORY_LABELS: Record<MaintenanceCategory, string> = {
+export const MAINTENANCE_CATEGORY_LABELS: Record<DefaultMaintenanceCategory, string> = {
   oil: 'Óleo e lubrificação',
   tires: 'Pneus e alinhamento',
   brakes: 'Freios',
@@ -382,4 +397,6 @@ export const FIELD_LIMITS = {
   reminderTitle: 120,
   notes: 400,
   photoData: 180000,
+  maintenanceOptionKey: 50,
+  maintenanceOptionLabel: 60,
 } as const;

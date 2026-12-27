@@ -2,8 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Download, FileSpreadsheet, Gauge, Upload } from 'lucide-react';
 import { importMaintenancesBatch } from '../data/firestoreService';
 import {
-  MAINTENANCE_CATEGORY_LABELS,
-  MAINTENANCE_TYPE_LABELS,
+  MaintenanceOption,
   Vehicle,
 } from '../types';
 import {
@@ -18,6 +17,7 @@ import {
   readCsvFileText,
 } from '../utils/csvMaintenance';
 import { formatCurrency, formatDateBR, formatKm, formatNumber } from '../utils/format';
+import { resolveMaintenanceOptions } from '../utils/maintenanceOptions';
 import { Modal } from './Modal';
 
 interface MaintenanceCsvModalProps {
@@ -26,6 +26,7 @@ interface MaintenanceCsvModalProps {
   uid: string;
   vehicles: Vehicle[];
   defaultVehicleId: string;
+  maintenanceOptions: MaintenanceOption[];
   onImported: (count: number, vehicleName: string, newOdometer?: number) => void;
 }
 
@@ -48,8 +49,17 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
   uid,
   vehicles,
   defaultVehicleId,
+  maintenanceOptions,
   onImported,
 }) => {
+  const typeOpts = useMemo(
+    () => resolveMaintenanceOptions(maintenanceOptions, 'type'),
+    [maintenanceOptions]
+  );
+  const categoryOpts = useMemo(
+    () => resolveMaintenanceOptions(maintenanceOptions, 'category'),
+    [maintenanceOptions]
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [targetVehicleId, setTargetVehicleId] = useState(defaultVehicleId);
   const [inputMode, setInputMode] = useState<'file' | 'paste'>('file');
@@ -106,7 +116,7 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
       return;
     }
     const auto = autoMapColumns(parsed.headers);
-    const preview = buildPreviewRows(parsed, auto);
+    const preview = buildPreviewRows(parsed, auto, typeOpts.all, categoryOpts.all);
     if (preview.length === 0) {
       setError('Nenhuma linha válida foi encontrada no arquivo.');
       return;
@@ -134,7 +144,7 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
     if (!rawTable || !mapping) return;
     const next = { ...mapping, [field]: colIdx };
     setMapping(next);
-    setRows(buildPreviewRows(rawTable, next));
+    setRows(buildPreviewRows(rawTable, next, typeOpts.all, categoryOpts.all));
   };
 
   const handleDownloadTemplate = () => {
@@ -397,7 +407,7 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
                         )}
                       </td>
                       <td className="p-2.5 hidden sm:table-cell text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {MAINTENANCE_TYPE_LABELS[r.type]} · {MAINTENANCE_CATEGORY_LABELS[r.category]}
+                        {typeOpts.getLabel(r.type)} · {categoryOpts.getLabel(r.category)}
                       </td>
                       <td className="p-2.5 text-right font-mono tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-300">
                         {formatKm(r.odometer)}

@@ -134,8 +134,10 @@ service cloud.firestore {
         && isValidId(data.vehicleId)
         && isDateStr(data.date)
         && isNumRange(data.odometer, 0, 9999999)
-        && data.type in ['preventive', 'corrective', 'inspection']
-        && data.category in ['oil', 'tires', 'brakes', 'battery', 'ev_service', 'cng_inspection', 'chain', 'suspension', 'filters', 'electrical', 'belt', 'other']
+        && isStrLen(data.type, 1, 50)
+        && data.type.matches('^[a-zA-Z0-9_\\-]+$')
+        && isStrLen(data.category, 1, 50)
+        && data.category.matches('^[a-zA-Z0-9_\\-]+$')
         && isStrLen(data.title, 1, 120)
         && (!('quantity' in data) || isNumRange(data.quantity, 0, 100000))
         && (!('unitPrice' in data) || isNumRange(data.unitPrice, 0, 1000000))
@@ -172,7 +174,8 @@ service cloud.firestore {
         && data.ownerId == request.auth.uid
         && isValidId(data.vehicleId)
         && isStrLen(data.title, 1, 120)
-        && data.category in ['oil', 'tires', 'brakes', 'battery', 'ev_service', 'cng_inspection', 'chain', 'suspension', 'filters', 'electrical', 'belt', 'other']
+        && isStrLen(data.category, 1, 50)
+        && data.category.matches('^[a-zA-Z0-9_\\-]+$')
         && data.triggerType in ['odometer', 'date', 'both']
         && isNumRange(data.targetOdometer, 0, 9999999)
         && isOptionalDateStr(data.dueDate)
@@ -204,6 +207,20 @@ service cloud.firestore {
         && data.mode in ['icon', 'generic', 'custom']
         && isValidPhotoData(data.photoData)
         && (data.mode == 'custom' ? data.photoData.size() > 0 : data.photoData.size() == 0)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaintenanceOption(data) {
+      return data.keys().hasAll(['ownerId', 'kind', 'key', 'label', 'hidden', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'key', 'label', 'hidden', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.kind in ['type', 'category']
+        && isStrLen(data.key, 1, 50)
+        && data.key.matches('^[a-zA-Z0-9_\\-]+$')
+        && isStrLen(data.label, 1, 60)
+        && data.hidden is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -404,6 +421,32 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'photoData', 'updatedAt']);
       allow delete: if isValidId(vehicleId) && isOwner(existing().ownerId);
+    }
+
+    // Customizable Maintenance Types & Categories
+    match /maintenanceOptions/{optionId} {
+      allow get: if isValidId(optionId) && (
+        (resource != null && isOwner(existing().ownerId))
+        || (resource == null && isSignedIn() && optionId.matches('^' + request.auth.uid + '_(type|category)_[a-zA-Z0-9_\\-]+$'))
+      );
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(optionId)
+        && isValidMaintenanceOption(incoming())
+        && optionId == incoming().ownerId + '_' + incoming().kind + '_' + incoming().key
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(optionId)
+        && isValidMaintenanceOption(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().kind == existing().kind
+        && incoming().key == existing().key
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'hidden', 'updatedAt']);
+      allow delete: if isValidId(optionId) && isOwner(existing().ownerId);
     }
   }
 }

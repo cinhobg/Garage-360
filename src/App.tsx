@@ -40,6 +40,7 @@ import {
   Expense,
   FuelLog,
   Maintenance,
+  MaintenanceOption,
   Reminder,
   TaxRecord,
   Vehicle,
@@ -72,6 +73,7 @@ function AppShell() {
   const [fuelLogs, setFuelLogs] = useState<FuelLog[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
+  const [maintenanceOptions, setMaintenanceOptions] = useState<MaintenanceOption[]>([]);
   const [taxes, setTaxes] = useState<TaxRecord[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [vehiclePhotos, setVehiclePhotos] = useState<VehiclePhoto[]>([]);
@@ -99,6 +101,7 @@ function AppShell() {
         setFuelLogs([]);
         setExpenses([]);
         setMaintenances([]);
+        setMaintenanceOptions([]);
         setTaxes([]);
         setReminders([]);
         setVehiclePhotos([]);
@@ -127,6 +130,7 @@ function AppShell() {
       subscribeCollection<FuelLog>('fuelLogs', uid, 200, setFuelLogs),
       subscribeCollection<Expense>('expenses', uid, 200, setExpenses),
       subscribeCollection<Maintenance>('maintenances', uid, 200, setMaintenances),
+      subscribeCollection<MaintenanceOption>('maintenanceOptions', uid, 150, setMaintenanceOptions),
       subscribeCollection<TaxRecord>('taxes', uid, 100, setTaxes),
       subscribeCollection<Reminder>('reminders', uid, 100, setReminders),
       subscribeCollection<VehiclePhoto>('vehiclePhotos', uid, 50, setVehiclePhotos),
@@ -477,6 +481,7 @@ function AppShell() {
               vehicles={vehicles}
               selectedVehicleId={selectedVehicleId}
               maintenances={maintenances}
+              maintenanceOptions={maintenanceOptions}
               onNotify={notify}
             />
           ) : view === 'taxes' ? (
@@ -493,6 +498,7 @@ function AppShell() {
               vehicles={vehicles}
               selectedVehicleId={selectedVehicleId}
               reminders={reminders}
+              maintenanceOptions={maintenanceOptions}
               onNotify={notify}
             />
           ) : (
@@ -503,6 +509,7 @@ function AppShell() {
               fuelLogs={fuelLogs}
               expenses={expenses}
               maintenances={maintenances}
+              maintenanceOptions={maintenanceOptions}
               taxes={taxes}
               onNotify={notify}
             />

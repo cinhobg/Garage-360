@@ -20,6 +20,7 @@ import {
   FIELD_LIMITS,
   FuelLog,
   Maintenance,
+  MaintenanceOptionKind,
   Reminder,
   TaxRecord,
   UserProfile,
@@ -28,6 +29,7 @@ import {
 } from '../types';
 import { addMonthsISO, todayISO } from '../utils/format';
 import { isValidPhotoData } from '../utils/image';
+import { makeOptionDocId, sanitizeOptionKey } from '../utils/maintenanceOptions';
 
 function clip(value: string | undefined, max: number): string {
   return (value ?? '').trim().slice(0, max);
@@ -356,8 +358,8 @@ export async function saveMaintenance(
   const common = {
     date: input.date.slice(0, 10),
     odometer: safeOdo,
-    type: input.type,
-    category: input.category,
+    type: sanitizeOptionKey(input.type, 'preventive'),
+    category: sanitizeOptionKey(input.category, 'other'),
     title: clip(input.title, FIELD_LIMITS.maintenanceTitle) || 'Manutenção',
     quantity: safeQty,
     unitPrice: safeUnitPrice,
@@ -417,8 +419,8 @@ export async function importMaintenancesBatch(
           vehicleId,
           date: row.date.slice(0, 10),
           odometer: safeOdo,
-          type: row.type,
-          category: row.category,
+          type: sanitizeOptionKey(row.type, 'preventive'),
+          category: sanitizeOptionKey(row.category, 'other'),
           title: clip(row.title, FIELD_LIMITS.maintenanceTitle) || 'Manutenção',
           quantity: Number(clampNum(row.quantity ?? 1, 0, 100000).toFixed(3)),
           unitPrice: Number(clampNum(row.unitPrice ?? 0, 0, 1000000).toFixed(2)),
@@ -439,6 +441,66 @@ export async function importMaintenancesBatch(
     return { count: rows.length };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'maintenances');
+  }
+}
+
+// --- Maintenance Custom Options (Types & Categories) ---
+export async function saveMaintenanceOption(
+  uid: string,
+  kind: MaintenanceOptionKind,
+  key: string,
+  label: string,
+  hidden: boolean,
+  hasExisting?: boolean
+): Promise<string> {
+  const safeKey = sanitizeOptionKey(key, 'item');
+  const safeLabel = clip(label, FIELD_LIMITS.maintenanceOptionLabel) || safeKey;
+  const docId = makeOptionDocId(uid, kind, safeKey);
+  const ref = doc(db, 'maintenanceOptions', docId);
+  try {
+    const exists =
+      typeof hasExisting === 'boolean' ? hasExisting : (await getDoc(ref)).exists();
+    if (exists) {
+      await updateDoc(ref, {
+        label: safeLabel,
+        hidden: Boolean(hidden),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        kind,
+        key: safeKey,
+        label: safeLabel,
+        hidden: Boolean(hidden),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return safeKey;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `maintenanceOptions/${docId}`);
+  }
+}
+
+export async function removeMaintenanceOption(optionId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'maintenanceOptions', optionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `maintenanceOptions/${optionId}`);
+  }
+}
+
+export async function restoreDefaultMaintenanceOptions(optionIds: string[]): Promise<void> {
+  if (optionIds.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    for (const id of optionIds) {
+      batch.delete(doc(db, 'maintenanceOptions', id));
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'maintenanceOptions');
   }
 }
 
@@ -521,7 +583,7 @@ export type ReminderInput = Omit<Reminder, 'id' | 'ownerId' | 'status' | 'comple
 export async function saveReminder(uid: string, input: ReminderInput, editId?: string): Promise<void> {
   const common = {
     title: clip(input.title, FIELD_LIMITS.reminderTitle) || 'Lembrete',
-    category: input.category,
+    category: sanitizeOptionKey(input.category, 'other'),
     triggerType: input.triggerType,
     targetOdometer: Math.round(clampNum(input.targetOdometer, 0, 9999999)),
     dueDate: input.triggerType === 'odometer' ? '' : (input.dueDate || '').slice(0, 10),
