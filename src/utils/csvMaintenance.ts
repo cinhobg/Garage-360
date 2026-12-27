@@ -11,6 +11,8 @@ export type CsvColumnField =
   | 'type'
   | 'category'
   | 'title'
+  | 'quantity'
+  | 'unitPrice'
   | 'cost'
   | 'workshop'
   | 'notes';
@@ -21,6 +23,8 @@ export interface CsvColumnMapping {
   type: number;
   category: number;
   title: number;
+  quantity: number;
+  unitPrice: number;
   cost: number;
   workshop: number;
   notes: number;
@@ -34,6 +38,8 @@ export interface ParsedMaintenanceRow {
   type: MaintenanceType;
   category: MaintenanceCategory;
   title: string;
+  quantity: number;
+  unitPrice: number;
   cost: number;
   workshop: string;
   notes: string;
@@ -128,6 +134,8 @@ export function autoMapColumns(headers: string[]): CsvColumnMapping {
     type: -1,
     category: -1,
     title: -1,
+    quantity: -1,
+    unitPrice: -1,
     cost: -1,
     workshop: -1,
     notes: -1,
@@ -171,6 +179,23 @@ export function autoMapColumns(headers: string[]): CsvColumnMapping {
         n.includes('nome'))
     ) {
       mapping.title = idx;
+    } else if (
+      mapping.quantity === -1 &&
+      (n === 'qtd' ||
+        n === 'qtde' ||
+        n.includes('quant') ||
+        n === 'qty' ||
+        n.includes('unid'))
+    ) {
+      mapping.quantity = idx;
+    } else if (
+      mapping.unitPrice === -1 &&
+      (n.includes('unit') ||
+        n.includes('valor_unit') ||
+        n.includes('vlr_unit') ||
+        n.includes('preco_unit'))
+    ) {
+      mapping.unitPrice = idx;
     } else if (
       mapping.cost === -1 &&
       (n.includes('valor') ||
@@ -322,13 +347,31 @@ export function buildPreviewRows(table: RawCsvTable, mapping: CsvColumnMapping):
       const rawOdo = get(row, mapping.odometer);
       const rawType = get(row, mapping.type);
       const rawCat = get(row, mapping.category);
+      const rawQty = get(row, mapping.quantity);
+      const rawUnitPrice = get(row, mapping.unitPrice);
       const rawCost = get(row, mapping.cost);
       const rawWorkshop = get(row, mapping.workshop);
       const rawNotes = get(row, mapping.notes);
 
       const { date, valid: dateValid } = parseFlexibleDate(rawDate);
       const odometer = parseFlexibleNumber(rawOdo, true);
-      const cost = parseFlexibleNumber(rawCost, false);
+      const parsedQty = mapping.quantity >= 0 ? parseFlexibleNumber(rawQty, false) : 0;
+      const parsedUnit = mapping.unitPrice >= 0 ? parseFlexibleNumber(rawUnitPrice, false) : 0;
+      const parsedCost = mapping.cost >= 0 ? parseFlexibleNumber(rawCost, false) : 0;
+
+      const quantity = parsedQty > 0 ? Math.min(100000, parsedQty) : 1;
+      const cost =
+        parsedCost > 0
+          ? Math.min(1000000, parsedCost)
+          : parsedUnit > 0
+            ? Math.min(1000000, Number((quantity * parsedUnit).toFixed(2)))
+            : 0;
+      const unitPrice =
+        parsedUnit > 0
+          ? Math.min(1000000, parsedUnit)
+          : cost > 0 && quantity > 0
+            ? Math.min(1000000, Number((cost / quantity).toFixed(2)))
+            : 0;
       const title = (rawTitle || rawCat || `Manutenção ${idx + 1}`).slice(0, FIELD_LIMITS.maintenanceTitle);
 
       const warnings: string[] = [];
@@ -343,7 +386,9 @@ export function buildPreviewRows(table: RawCsvTable, mapping: CsvColumnMapping):
         type: inferMaintenanceType(rawType),
         category: inferMaintenanceCategory(rawCat, title),
         title,
-        cost: Math.min(1000000, Math.max(0, cost)),
+        quantity,
+        unitPrice,
+        cost,
         workshop: rawWorkshop.trim().slice(0, FIELD_LIMITS.workshop),
         notes: rawNotes.trim().slice(0, FIELD_LIMITS.maintenanceNotes),
         warning: warnings.length > 0 ? warnings.join(' · ') : undefined,
@@ -363,8 +408,8 @@ export async function readCsvFileText(file: File): Promise<string> {
 }
 
 export const MAINTENANCE_CSV_TEMPLATE = [
-  'Data;Odometro;Tipo;Categoria;Titulo;Valor;Oficina;Observacoes',
-  '15/01/2026;42000;Preventiva;Oleo;Troca de óleo 0W20 e filtro;420,00;Auto Center Norte;Próxima troca em 52.000 km',
-  '20/03/2026;45500;Preventiva;Pneus;Alinhamento e balanceamento;180,00;Pneus Express;Rodízio dianteiro/traseiro',
-  '10/06/2026;48900;Inspecao;GNV;Inspeção anual GNV / CSV;340,00;Vistoria Inmetro;Certificado renovado',
+  'Data;Odometro;Tipo;Categoria;Titulo;Quantidade;Valor Unitario;Valor Total;Oficina;Observacoes',
+  '15/01/2026;42000;Preventiva;Oleo;Óleo 0W20;4;85,00;340,00;Auto Center Norte;Próxima troca em 52.000 km',
+  '20/03/2026;45500;Preventiva;Pneus;Alinhamento e balanceamento;1;180,00;180,00;Pneus Express;Rodízio dianteiro/traseiro',
+  '10/06/2026;48900;Inspecao;GNV;Inspeção anual GNV / CSV;1;340,00;340,00;Vistoria Inmetro;Certificado renovado',
 ].join('\n');

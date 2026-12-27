@@ -173,8 +173,8 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
         await updateVehicle(editing.id, form);
         onNotify('Veículo atualizado na nuvem.');
       } else {
-        const newId = await createVehicle(uid, form);
-        onSelectVehicle(newId);
+        const id = await createVehicle(uid, form);
+        onSelectVehicle(id);
         onNotify('Veículo cadastrado na nuvem.');
       }
       setModalOpen(false);
@@ -254,7 +254,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           <button
             type="button"
             onClick={openNew}
-            className="mt-5 min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-teal-800 transition-colors cursor-pointer"
+            className="mt-5 min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Cadastrar veículo
           </button>
@@ -278,7 +278,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="relative aspect-[16/9] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="relative aspect-[16/9] bg-slate-100 dark:bg-slate-800">
                   <VehicleImage
                     type={v.type}
                     propulsion={v.propulsion}
@@ -360,13 +360,13 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectVehicle(isSelected ? 'all' : v.id)}
-                      className={`flex-1 min-h-[40px] rounded-lg px-3 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`flex-1 min-h-[40px] rounded-lg px-3 text-xs font-medium transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-teal-700 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                          : 'border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
-                      {isSelected ? 'Selecionado' : 'Filtrar por ele'}
+                      {isSelected ? 'Filtrando este' : 'Filtrar este'}
                     </button>
                     <button
                       type="button"

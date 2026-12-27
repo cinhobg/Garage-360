@@ -128,7 +128,7 @@ service cloud.firestore {
 
     function isValidMaintenance(data) {
       return data.keys().hasAll(['ownerId', 'vehicleId', 'date', 'odometer', 'type', 'category', 'title', 'cost', 'workshop', 'notes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'vehicleId', 'date', 'odometer', 'type', 'category', 'title', 'cost', 'workshop', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vehicleId', 'date', 'odometer', 'type', 'category', 'title', 'quantity', 'unitPrice', 'cost', 'workshop', 'notes', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && isValidId(data.vehicleId)
@@ -137,6 +137,8 @@ service cloud.firestore {
         && data.type in ['preventive', 'corrective', 'inspection']
         && data.category in ['oil', 'tires', 'brakes', 'battery', 'ev_service', 'cng_inspection', 'chain', 'suspension', 'filters', 'electrical', 'belt', 'other']
         && isStrLen(data.title, 1, 120)
+        && (!('quantity' in data) || isNumRange(data.quantity, 0, 100000))
+        && (!('unitPrice' in data) || isNumRange(data.unitPrice, 0, 1000000))
         && isNumRange(data.cost, 0, 1000000)
         && isStrLen(data.workshop, 0, 100)
         && isStrLen(data.notes, 0, 600)
@@ -318,7 +320,7 @@ service cloud.firestore {
         && incoming().vehicleId == existing().vehicleId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'odometer', 'type', 'category', 'title', 'cost', 'workshop', 'notes', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'odometer', 'type', 'category', 'title', 'quantity', 'unitPrice', 'cost', 'workshop', 'notes', 'updatedAt']);
       allow delete: if isValidId(maintenanceId) && isOwner(existing().ownerId);
     }
 

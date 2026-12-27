@@ -93,6 +93,8 @@
         "type": { "type": "string", "enum": ["preventive", "corrective", "inspection"] },
         "category": { "type": "string", "enum": ["oil", "tires", "brakes", "battery", "ev_service", "cng_inspection", "chain", "suspension", "filters", "electrical", "belt", "other"] },
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
         "cost": { "type": "number" },
         "workshop": { "type": "string", "minLength": 0, "maxLength": 100 },
         "notes": { "type": "string", "minLength": 0, "maxLength": 600 },

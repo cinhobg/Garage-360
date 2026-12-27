@@ -21,6 +21,7 @@ import {
   formatCurrency,
   formatDateBR,
   formatKm,
+  formatNumber,
   todayISO,
 } from '../../utils/format';
 import { MaintenanceCsvModal } from '../MaintenanceCsvModal';
@@ -49,6 +50,9 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const [autoField, setAutoField] = useState<'qty' | 'unit' | 'total' | null>(null);
+  const editedOrderRef = React.useRef<('qty' | 'unit' | 'total')[]>([]);
+
   const [createNextReminder, setCreateNextReminder] = useState(false);
   const [nextKmInterval, setNextKmInterval] = useState(10000);
   const [nextMonthInterval, setNextMonthInterval] = useState(12);
@@ -62,6 +66,8 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
     type: 'preventive',
     category: 'oil',
     title: '',
+    quantity: 1,
+    unitPrice: 0,
     cost: 0,
     workshop: '',
     notes: '',
@@ -98,10 +104,14 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
       type: 'preventive',
       category: targetV.propulsion === 'electric' ? 'ev_service' : 'oil',
       title: '',
+      quantity: 1,
+      unitPrice: 0,
       cost: 0,
       workshop: '',
       notes: '',
     });
+    editedOrderRef.current = ['qty'];
+    setAutoField(null);
     setCreateNextReminder(false);
     setNextKmInterval(targetV.type === 'motorcycle' ? 3000 : 10000);
     setNextMonthInterval(targetV.type === 'motorcycle' ? 6 : 12);
@@ -110,6 +120,11 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   };
 
   const openEdit = (item: Maintenance) => {
+    const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+    const unit =
+      typeof item.unitPrice === 'number' && Number.isFinite(item.unitPrice)
+        ? item.unitPrice
+        : Number((item.cost / qty).toFixed(2));
     setEditing(item);
     setForm({
       vehicleId: item.vehicleId,
@@ -118,13 +133,81 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
       type: item.type,
       category: item.category,
       title: item.title,
+      quantity: qty,
+      unitPrice: unit,
       cost: item.cost,
       workshop: item.workshop,
       notes: item.notes,
     });
+    editedOrderRef.current = [
+      ...(qty > 0 ? (['qty'] as const) : []),
+      ...(unit > 0 ? (['unit'] as const) : []),
+    ];
+    if (editedOrderRef.current.length < 2 && item.cost > 0) {
+      editedOrderRef.current.push('total');
+    }
+    setAutoField(null);
     setCreateNextReminder(false);
     setFormError('');
     setModalOpen(true);
+  };
+
+  const handleCostMetricChange = (field: 'qty' | 'unit' | 'total', rawValue: string) => {
+    const parsed = rawValue === '' ? 0 : Number(rawValue);
+    const val = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+
+    const currentQty = form.quantity ?? 0;
+    const currentUnit = form.unitPrice ?? 0;
+    const currentTotal = form.cost ?? 0;
+
+    const nextQty = field === 'qty' ? val : currentQty;
+    const nextUnit = field === 'unit' ? val : currentUnit;
+    const nextTotal = field === 'total' ? val : currentTotal;
+
+    if (val <= 0) {
+      editedOrderRef.current = editedOrderRef.current.filter((f) => f !== field);
+      setAutoField((af) => (af === field ? null : af));
+      setForm((prev) => ({
+        ...prev,
+        quantity: nextQty,
+        unitPrice: nextUnit,
+        cost: nextTotal,
+      }));
+      return;
+    }
+
+    const nextOrder = [
+      ...editedOrderRef.current.filter((f) => f !== field),
+      field,
+    ].slice(-2) as ('qty' | 'unit' | 'total')[];
+    editedOrderRef.current = nextOrder;
+
+    let calcQty = nextQty;
+    let calcUnit = nextUnit;
+    let calcTotal = nextTotal;
+    let nextAuto: 'qty' | 'unit' | 'total' | null = null;
+
+    if (nextOrder.length === 2) {
+      const pair = new Set(nextOrder);
+      if (!pair.has('total') && nextQty > 0 && nextUnit > 0) {
+        calcTotal = Number((nextQty * nextUnit).toFixed(2));
+        nextAuto = 'total';
+      } else if (!pair.has('qty') && nextTotal > 0 && nextUnit > 0) {
+        calcQty = Number((nextTotal / nextUnit).toFixed(2));
+        nextAuto = 'qty';
+      } else if (!pair.has('unit') && nextTotal > 0 && nextQty > 0) {
+        calcUnit = Number((nextTotal / nextQty).toFixed(2));
+        nextAuto = 'unit';
+      }
+    }
+
+    setAutoField(nextAuto);
+    setForm((prev) => ({
+      ...prev,
+      quantity: calcQty,
+      unitPrice: calcUnit,
+      cost: calcTotal,
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -192,18 +275,27 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                       .replace(/[^a-z0-9]+/g, '-');
               downloadCSV(
                 `manutencoes-${targetLabel}-${todayISO()}.csv`,
-                ['Data', 'Veículo', 'Odometro', 'Tipo', 'Categoria', 'Titulo', 'Valor', 'Oficina', 'Observacoes'],
-                filtered.map((item) => [
-                  formatDateBR(item.date),
-                  vehicleMap.get(item.vehicleId)?.name || '',
-                  item.odometer,
-                  MAINTENANCE_TYPE_LABELS[item.type],
-                  MAINTENANCE_CATEGORY_LABELS[item.category],
-                  item.title,
-                  item.cost.toFixed(2).replace('.', ','),
-                  item.workshop,
-                  item.notes,
-                ])
+                ['Data', 'Veículo', 'Odometro', 'Tipo', 'Categoria', 'Titulo', 'Quantidade', 'Valor Unitario', 'Valor Total', 'Oficina', 'Observacoes'],
+                filtered.map((item) => {
+                  const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+                  const unit =
+                    typeof item.unitPrice === 'number' && Number.isFinite(item.unitPrice)
+                      ? item.unitPrice
+                      : Number((item.cost / qty).toFixed(2));
+                  return [
+                    formatDateBR(item.date),
+                    vehicleMap.get(item.vehicleId)?.name || '',
+                    item.odometer,
+                    MAINTENANCE_TYPE_LABELS[item.type],
+                    MAINTENANCE_CATEGORY_LABELS[item.category],
+                    item.title,
+                    String(qty).replace('.', ','),
+                    unit.toFixed(2).replace('.', ','),
+                    item.cost.toFixed(2).replace('.', ','),
+                    item.workshop,
+                    item.notes,
+                  ];
+                })
               );
               onNotify('CSV de manutenções exportado.');
             }}
@@ -314,9 +406,21 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                      {formatCurrency(item.cost)}
-                    </span>
+                    <div className="text-right">
+                      <span className="block font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                        {formatCurrency(item.cost)}
+                      </span>
+                      {typeof item.quantity === 'number' && item.quantity > 0 && item.quantity !== 1 && (
+                        <span className="block font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                          {formatNumber(item.quantity, item.quantity % 1 === 0 ? 0 : 2)} ×{' '}
+                          {formatCurrency(
+                            typeof item.unitPrice === 'number' && Number.isFinite(item.unitPrice)
+                              ? item.unitPrice
+                              : item.cost / item.quantity
+                          )}
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() => openEdit(item)}
@@ -434,20 +538,72 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Valor total (R$)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min={0}
-                value={form.cost || ''}
-                onChange={(e) => setForm({ ...form, cost: Number(e.target.value) })}
-                className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
-              />
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  <span>Quantidade</span>
+                  {autoField === 'qty' && (
+                    <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                      calculado
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min={0}
+                  max={100000}
+                  value={form.quantity || ''}
+                  onChange={(e) => handleCostMetricChange('qty', e.target.value)}
+                  placeholder="1"
+                  className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  <span>Valor unitário (R$)</span>
+                  {autoField === 'unit' && (
+                    <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                      calculado
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={1000000}
+                  value={form.unitPrice || ''}
+                  onChange={(e) => handleCostMetricChange('unit', e.target.value)}
+                  placeholder="0,00"
+                  className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  <span>Valor total (R$)</span>
+                  {autoField === 'total' && (
+                    <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                      calculado
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={1000000}
+                  value={form.cost || ''}
+                  onChange={(e) => handleCostMetricChange('total', e.target.value)}
+                  placeholder="0,00"
+                  className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <p className="sm:col-span-3 -mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Preencha 2 campos e o 3º é calculado automaticamente.
+              </p>
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Oficina / Concessionária
               </label>

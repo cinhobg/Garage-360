@@ -136,6 +136,8 @@ export interface Maintenance {
   type: MaintenanceType;
   category: MaintenanceCategory;
   title: string;
+  quantity?: number;
+  unitPrice?: number;
   cost: number;
   workshop: string;
   notes: string;

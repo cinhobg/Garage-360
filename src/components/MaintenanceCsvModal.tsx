@@ -17,7 +17,7 @@ import {
   RawCsvTable,
   readCsvFileText,
 } from '../utils/csvMaintenance';
-import { formatCurrency, formatDateBR, formatKm } from '../utils/format';
+import { formatCurrency, formatDateBR, formatKm, formatNumber } from '../utils/format';
 import { Modal } from './Modal';
 
 interface MaintenanceCsvModalProps {
@@ -33,7 +33,9 @@ const FIELD_LABELS: { key: CsvColumnField; label: string }[] = [
   { key: 'title', label: 'Serviço / Título' },
   { key: 'date', label: 'Data' },
   { key: 'odometer', label: 'Odômetro (km)' },
-  { key: 'cost', label: 'Valor (R$)' },
+  { key: 'quantity', label: 'Quantidade' },
+  { key: 'unitPrice', label: 'Valor unitário (R$)' },
+  { key: 'cost', label: 'Valor total (R$)' },
   { key: 'type', label: 'Tipo' },
   { key: 'category', label: 'Categoria' },
   { key: 'workshop', label: 'Oficina / Local' },
@@ -163,6 +165,8 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
           type: r.type,
           category: r.category,
           title: r.title,
+          quantity: r.quantity,
+          unitPrice: r.unitPrice,
           cost: r.cost,
           workshop: r.workshop,
           notes: r.notes,
@@ -277,7 +281,7 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
               rows={5}
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
-              placeholder={'Data;Odometro;Tipo;Categoria;Titulo;Valor;Oficina;Observacoes\n15/01/2026;42000;Preventiva;Oleo;Troca de óleo;420,00;Oficina Central;'}
+              placeholder={'Data;Odometro;Tipo;Categoria;Titulo;Quantidade;Valor Unitario;Valor Total;Oficina;Observacoes\n15/01/2026;42000;Preventiva;Oleo;Óleo 0W20;4;85,00;340,00;Oficina Central;'}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
             <button
@@ -354,7 +358,9 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
                     <th className="p-2.5">Serviço</th>
                     <th className="p-2.5 hidden sm:table-cell">Tipo · Categoria</th>
                     <th className="p-2.5 text-right">Odômetro</th>
-                    <th className="p-2.5 text-right">Valor</th>
+                    <th className="p-2.5 text-right hidden md:table-cell">Qtd</th>
+                    <th className="p-2.5 text-right hidden md:table-cell">Unitário</th>
+                    <th className="p-2.5 text-right">Valor total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -395,6 +401,12 @@ export const MaintenanceCsvModal: React.FC<MaintenanceCsvModalProps> = ({
                       </td>
                       <td className="p-2.5 text-right font-mono tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-300">
                         {formatKm(r.odometer)}
+                      </td>
+                      <td className="p-2.5 text-right font-mono tabular-nums whitespace-nowrap hidden md:table-cell text-slate-600 dark:text-slate-300">
+                        {formatNumber(r.quantity, r.quantity % 1 === 0 ? 0 : 2)}
+                      </td>
+                      <td className="p-2.5 text-right font-mono tabular-nums whitespace-nowrap hidden md:table-cell text-slate-600 dark:text-slate-300">
+                        {formatCurrency(r.unitPrice)}
                       </td>
                       <td className="p-2.5 text-right font-mono tabular-nums whitespace-nowrap font-medium text-slate-900 dark:text-slate-100">
                         {formatCurrency(r.cost)}

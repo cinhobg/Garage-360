@@ -49,7 +49,7 @@ import { evaluateReminder, evaluateTax } from './utils/format';
 
 const NAV_ITEMS: { id: AppView; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Visão Geral', shortLabel: 'Início', icon: LayoutDashboard },
-  { id: 'vehicles', label: 'Veículos', shortLabel: 'Veículos', icon: Car },
+  { id: 'vehicles', label: 'Meus veículos', shortLabel: 'Veículos', icon: Car },
   { id: 'fuel', label: 'Consumo', shortLabel: 'Consumo', icon: Fuel },
   { id: 'expenses', label: 'Gastos', shortLabel: 'Gastos', icon: Receipt },
   { id: 'maintenance', label: 'Manutenções', shortLabel: 'Manut.', icon: Wrench },
@@ -102,6 +102,8 @@ function AppShell() {
         setTaxes([]);
         setReminders([]);
         setVehiclePhotos([]);
+        setSelectedVehicleId('all');
+        setView('dashboard');
         setDataLoading(false);
       }
     });
@@ -133,19 +135,31 @@ function AppShell() {
     return () => unsubs.forEach((fn) => fn());
   }, [authReady, uid]);
 
+  useEffect(() => {
+    if (
+      !dataLoading &&
+      selectedVehicleId !== 'all' &&
+      !vehicles.some((v) => v.id === selectedVehicleId)
+    ) {
+      setSelectedVehicleId('all');
+    }
+  }, [dataLoading, selectedVehicleId, vehicles]);
+
   const urgentCount = useMemo(() => {
-    const vMap = new Map(vehicles.map((v) => [v.id, v]));
+    const vehicleMap = new Map(vehicles.map((v) => [v.id, v]));
     const remUrgent = reminders.filter((r) => {
       if (r.status !== 'active') return false;
-      const ev = evaluateReminder(r, vMap.get(r.vehicleId));
+      if (selectedVehicleId !== 'all' && r.vehicleId !== selectedVehicleId) return false;
+      const ev = evaluateReminder(r, vehicleMap.get(r.vehicleId));
       return ev.severity === 'overdue' || ev.severity === 'soon';
     }).length;
     const taxUrgent = taxes.filter((t) => {
+      if (selectedVehicleId !== 'all' && t.vehicleId !== selectedVehicleId) return false;
       const ev = evaluateTax(t);
       return ev.severity === 'overdue' || ev.severity === 'soon';
     }).length;
     return remUrgent + taxUrgent;
-  }, [vehicles, reminders, taxes]);
+  }, [vehicles, reminders, taxes, selectedVehicleId]);
 
   const handleLoadSample = async () => {
     if (!uid) return;
@@ -201,31 +215,41 @@ function AppShell() {
     <div className="min-h-screen bg-[#F6F7F9] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-[252px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-white dark:bg-[#111827] border-r border-slate-200 dark:border-slate-800 px-4 py-5 print:hidden">
-        <div className="flex items-center gap-2.5 px-2 mb-6">
+        <button
+          type="button"
+          onClick={() => setView('dashboard')}
+          className="flex items-center gap-2.5 px-2 mb-6 cursor-pointer text-left"
+        >
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-white shrink-0">
             <Gauge className="h-4.5 w-4.5" strokeWidth={2.2} />
           </div>
           <span className="text-lg font-semibold tracking-tight whitespace-nowrap">Garagem360</span>
-        </div>
+        </button>
 
-        {/* Vehicle selector */}
-        <div className="mb-5 px-1">
-          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 px-1">
-            Veículo em foco
-          </label>
-          <select
-            value={selectedVehicleId}
-            onChange={(e) => setSelectedVehicleId(e.target.value)}
-            className="w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
-          >
-            <option value="all">Todos os veículos</option>
-            {vehicles.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* Vehicle selector dropdown */}
+        {vehicles.length > 0 && (
+          <div className="mb-4 px-1">
+            <label
+              htmlFor="sidebar-vehicle-select"
+              className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1 px-1"
+            >
+              Veículo ativo
+            </label>
+            <select
+              id="sidebar-vehicle-select"
+              value={selectedVehicleId}
+              onChange={(e) => setSelectedVehicleId(e.target.value)}
+              className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 cursor-pointer"
+            >
+              <option value="all">Todos os veículos</option>
+              {vehicles.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <nav className="flex-1 space-y-1 overflow-y-auto">
           {NAV_ITEMS.map((item) => {
@@ -306,13 +330,13 @@ function AppShell() {
 
       {/* Main content area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile sticky top bar (compact <= 56px) */}
-        <header className="lg:hidden sticky top-0 z-30 h-14 px-4 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 print:hidden">
+        {/* Mobile sticky top bar */}
+        <header className="lg:hidden sticky top-0 z-30 h-14 px-4 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 print:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-700 text-white shrink-0">
               <Gauge className="h-4 w-4" />
             </div>
-            <span className="text-base font-semibold tracking-tight truncate">
+            <span className="text-sm font-semibold tracking-tight truncate">
               {currentNav.label}
             </span>
           </div>
@@ -322,11 +346,13 @@ function AppShell() {
                 aria-label="Filtrar veículo"
                 value={selectedVehicleId}
                 onChange={(e) => setSelectedVehicleId(e.target.value)}
-                className="max-w-[130px] h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-medium text-slate-800 dark:text-slate-100 truncate"
+                className="h-9 max-w-[138px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
                 <option value="all">Todos</option>
                 {vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>{v.name}</option>
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
                 ))}
               </select>
             )}
@@ -343,9 +369,19 @@ function AppShell() {
 
         {/* Desktop top bar */}
         <header className="hidden lg:flex h-16 px-8 items-center justify-between gap-6 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#111827]/80 backdrop-blur-sm sticky top-0 z-20 print:hidden">
-          <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
-            {currentNav.label}
-          </h1>
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              {currentNav.label}
+            </h1>
+            {selectedVehicleId !== 'all' && (
+              <>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">/</span>
+                <span className="text-sm font-medium text-slate-600 dark:text-slate-300 truncate">
+                  {vehicles.find((v) => v.id === selectedVehicleId)?.name}
+                </span>
+              </>
+            )}
+          </div>
           <div className="flex items-center gap-2.5">
             {view !== 'reports' && (
               <button
@@ -357,6 +393,14 @@ function AppShell() {
                 Relatórios
               </button>
             )}
+            <button
+              type="button"
+              onClick={handleOpenAddVehicle}
+              className="min-h-[40px] inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Car className="h-4 w-4 text-slate-500" />
+              Novo veículo
+            </button>
             <button
               type="button"
               onClick={handleOpenAddFuel}
@@ -523,8 +567,8 @@ function AppShell() {
         <div className="space-y-2">
           {(
             [
-              { id: 'reports', label: 'Relatórios', icon: BarChart3 },
               { id: 'vehicles', label: 'Meus veículos', icon: Car },
+              { id: 'reports', label: 'Relatórios', icon: BarChart3 },
               { id: 'expenses', label: 'Gastos diversos', icon: Receipt },
               {
                 id: 'reminders',

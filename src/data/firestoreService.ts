@@ -350,13 +350,18 @@ export async function saveMaintenance(
   editId?: string
 ): Promise<void> {
   const safeOdo = Math.round(clampNum(input.odometer, 0, 9999999));
+  const safeQty = Number(clampNum(input.quantity ?? 1, 0, 100000).toFixed(3));
+  const safeUnitPrice = Number(clampNum(input.unitPrice ?? 0, 0, 1000000).toFixed(2));
+  const safeCost = Number(clampNum(input.cost, 0, 1000000).toFixed(2));
   const common = {
     date: input.date.slice(0, 10),
     odometer: safeOdo,
     type: input.type,
     category: input.category,
     title: clip(input.title, FIELD_LIMITS.maintenanceTitle) || 'Manutenção',
-    cost: clampNum(input.cost, 0, 1000000),
+    quantity: safeQty,
+    unitPrice: safeUnitPrice,
+    cost: safeCost,
     workshop: clip(input.workshop, FIELD_LIMITS.workshop),
     notes: clip(input.notes, FIELD_LIMITS.maintenanceNotes),
     updatedAt: serverTimestamp(),
@@ -415,7 +420,9 @@ export async function importMaintenancesBatch(
           type: row.type,
           category: row.category,
           title: clip(row.title, FIELD_LIMITS.maintenanceTitle) || 'Manutenção',
-          cost: clampNum(row.cost, 0, 1000000),
+          quantity: Number(clampNum(row.quantity ?? 1, 0, 100000).toFixed(3)),
+          unitPrice: Number(clampNum(row.unitPrice ?? 0, 0, 1000000).toFixed(2)),
+          cost: Number(clampNum(row.cost, 0, 1000000).toFixed(2)),
           workshop: clip(row.workshop, FIELD_LIMITS.workshop),
           notes: clip(row.notes, FIELD_LIMITS.maintenanceNotes),
           createdAt: serverTimestamp(),
@@ -567,6 +574,8 @@ export async function completeReminder(
           type: 'preventive',
           category: reminder.category,
           title: reminder.title,
+          quantity: 1,
+          unitPrice: options.maintenanceCost ?? 0,
           cost: options.maintenanceCost ?? 0,
           workshop: options.workshop ?? '',
           notes: 'Gerado a partir do lembrete concluído.',
@@ -779,6 +788,8 @@ export async function seedSampleData(uid: string): Promise<void> {
       type: 'preventive',
       category: 'oil',
       title: 'Troca de óleo 0W20 e filtros',
+      quantity: 1,
+      unitPrice: 480,
       cost: 480,
       workshop: 'Auto Center Norte',
       notes: 'Próxima troca prevista em 10.000 km.',

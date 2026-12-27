@@ -514,17 +514,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             })}
           </div>
 
-          {/* Vehicle quick switcher */}
+          {/* Vehicle filter */}
           <select
             aria-label="Filtrar por veículo"
             value={selectedVehicleId}
             onChange={(e) => onSelectVehicle(e.target.value)}
-            className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+            className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 cursor-pointer shrink-0"
           >
             <option value="all">Todos os veículos</option>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.name} ({v.brand} {v.model})
+                {v.name}
               </option>
             ))}
           </select>
