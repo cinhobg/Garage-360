@@ -30,8 +30,10 @@ import { TaxesView } from './components/views/TaxesView';
 import { VehiclesView } from './components/views/VehiclesView';
 import {
   ensureUserProfile,
+  getMaxRegisteredOdometer,
   seedSampleData,
   subscribeCollection,
+  updateVehicleOdometer,
 } from './data/firestoreService';
 import { auth } from './firebase';
 import { useTheme } from './hooks/useTheme';
@@ -188,6 +190,28 @@ function AppShell() {
     }
     setView('fuel');
     setCreateFuelSignal((s) => s + 1);
+  };
+
+  const handleRecordOdometerChange = async (
+    kind: 'fuel' | 'expense' | 'maintenance',
+    vehicleId: string,
+    recordId: string,
+    previousOdo: number,
+    nextOdo: number | null
+  ) => {
+    const vehicle = vehicles.find((v) => v.id === vehicleId);
+    if (!vehicle) return;
+    if (previousOdo !== vehicle.currentOdometer) return;
+    if (nextOdo !== null && nextOdo >= previousOdo) return;
+
+    const maxOther = getMaxRegisteredOdometer(vehicleId, fuelLogs, expenses, maintenances, {
+      kind,
+      id: recordId,
+    });
+    const nextMax = nextOdo === null ? maxOther : Math.max(nextOdo, maxOther);
+    if (nextMax > 0 && nextMax !== vehicle.currentOdometer) {
+      await updateVehicleOdometer(vehicleId, nextMax);
+    }
   };
 
   if (!authReady) {
@@ -465,6 +489,9 @@ function AppShell() {
               selectedVehicleId={selectedVehicleId}
               fuelLogs={fuelLogs}
               openCreateSignal={createFuelSignal}
+              onRecordOdometerChange={(vehicleId, id, prevOdo, nextOdo) =>
+                void handleRecordOdometerChange('fuel', vehicleId, id, prevOdo, nextOdo)
+              }
               onNotify={notify}
             />
           ) : view === 'expenses' ? (
@@ -473,6 +500,9 @@ function AppShell() {
               vehicles={vehicles}
               selectedVehicleId={selectedVehicleId}
               expenses={expenses}
+              onRecordOdometerChange={(vehicleId, id, prevOdo, nextOdo) =>
+                void handleRecordOdometerChange('expense', vehicleId, id, prevOdo, nextOdo)
+              }
               onNotify={notify}
             />
           ) : view === 'maintenance' ? (
@@ -482,6 +512,9 @@ function AppShell() {
               selectedVehicleId={selectedVehicleId}
               maintenances={maintenances}
               maintenanceOptions={maintenanceOptions}
+              onRecordOdometerChange={(vehicleId, id, prevOdo, nextOdo) =>
+                void handleRecordOdometerChange('maintenance', vehicleId, id, prevOdo, nextOdo)
+              }
               onNotify={notify}
             />
           ) : view === 'taxes' ? (

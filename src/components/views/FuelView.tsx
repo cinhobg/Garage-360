@@ -39,6 +39,7 @@ interface FuelViewProps {
   selectedVehicleId: string;
   fuelLogs: FuelLog[];
   openCreateSignal: number;
+  onRecordOdometerChange: (vehicleId: string, id: string, prevOdo: number, nextOdo: number | null) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -48,6 +49,7 @@ export const FuelView: React.FC<FuelViewProps> = ({
   selectedVehicleId,
   fuelLogs,
   openCreateSignal,
+  onRecordOdometerChange,
   onNotify,
 }) => {
   const [search, setSearch] = useState('');
@@ -275,6 +277,9 @@ export const FuelView: React.FC<FuelViewProps> = ({
     try {
       const currentOdo = vehicleMap.get(form.vehicleId)?.currentOdometer || 0;
       await saveFuelLog(uid, form, currentOdo, editing?.id);
+      if (editing) {
+        onRecordOdometerChange(editing.vehicleId, editing.id, editing.odometer, Math.round(form.odometer));
+      }
       onNotify(editing ? 'Registro atualizado.' : 'Abastecimento / recarga registrado.');
       setModalOpen(false);
     } finally {
@@ -282,8 +287,9 @@ export const FuelView: React.FC<FuelViewProps> = ({
     }
   };
 
-  const handleDelete = async (id: string) => {
-    await removeFuelLog(id);
+  const handleDelete = async (log: FuelLog) => {
+    await removeFuelLog(log.id);
+    onRecordOdometerChange(log.vehicleId, log.id, log.odometer, null);
     onNotify('Registro removido.');
   };
 
@@ -475,7 +481,7 @@ export const FuelView: React.FC<FuelViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleDelete(log.id)}
+                      onClick={() => void handleDelete(log)}
                       aria-label="Excluir"
                       className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                     >
@@ -536,6 +542,7 @@ export const FuelView: React.FC<FuelViewProps> = ({
               <input
                 type="number"
                 required
+                step={1}
                 min={0}
                 max={9999999}
                 value={form.odometer}

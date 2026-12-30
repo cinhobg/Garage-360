@@ -508,16 +508,20 @@ export function getMaxRegisteredOdometer(
   vehicleId: string,
   fuelLogs: FuelLog[],
   expenses: Expense[],
-  maintenances: Maintenance[]
+  maintenances: Maintenance[],
+  exclude?: { kind: 'fuel' | 'expense' | 'maintenance'; id: string }
 ): number {
   let max = 0;
   for (const l of fuelLogs) {
+    if (exclude?.kind === 'fuel' && l.id === exclude.id) continue;
     if (l.vehicleId === vehicleId && l.odometer > max) max = l.odometer;
   }
   for (const e of expenses) {
+    if (exclude?.kind === 'expense' && e.id === exclude.id) continue;
     if (e.vehicleId === vehicleId && e.odometer > max) max = e.odometer;
   }
   for (const m of maintenances) {
+    if (exclude?.kind === 'maintenance' && m.id === exclude.id) continue;
     if (m.vehicleId === vehicleId && m.odometer > max) max = m.odometer;
   }
   return max;

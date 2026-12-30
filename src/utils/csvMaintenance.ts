@@ -278,15 +278,22 @@ export function parseFlexibleNumber(value: string, isOdometer = false): number {
   if (!s) return 0;
 
   if (isOdometer) {
-    // Common Brazilian odometer formats: "54.200", "54,200", "54200", "54200.0"
-    if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    const lastComma = s.lastIndexOf(',');
+    const lastDot = s.lastIndexOf('.');
+    if (lastComma > lastDot && lastDot !== -1) {
+      // Brazilian format with decimals: "12.345,0" or "1.234.567,8"
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else if (lastDot > lastComma && lastComma !== -1) {
+      // US format with decimals: "12,345.0" or "1,234,567.8"
+      s = s.replace(/,/g, '');
+    } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
       return Math.max(0, Math.round(Number(s.replace(/\./g, ''))));
-    }
-    if (/^\d{1,3}(,\d{3})+$/.test(s)) {
+    } else if (/^\d{1,3}(,\d{3})+$/.test(s)) {
       return Math.max(0, Math.round(Number(s.replace(/,/g, ''))));
+    } else {
+      s = s.replace(',', '.');
     }
-    const normalized = s.replace(',', '.');
-    const n = Number(normalized);
+    const n = Number(s);
     return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
   }
 

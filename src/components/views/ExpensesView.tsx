@@ -25,6 +25,7 @@ interface ExpensesViewProps {
   vehicles: Vehicle[];
   selectedVehicleId: string;
   expenses: Expense[];
+  onRecordOdometerChange: (vehicleId: string, id: string, prevOdo: number, nextOdo: number | null) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -33,6 +34,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   vehicles,
   selectedVehicleId,
   expenses,
+  onRecordOdometerChange,
   onNotify,
 }) => {
   const [search, setSearch] = useState('');
@@ -124,6 +126,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     try {
       const currentOdo = vehicleMap.get(form.vehicleId)?.currentOdometer || 0;
       await saveExpense(uid, form, currentOdo, editing?.id);
+      if (editing) {
+        onRecordOdometerChange(editing.vehicleId, editing.id, editing.odometer, Math.round(form.odometer));
+      }
       onNotify(editing ? 'Gasto atualizado.' : 'Gasto registrado.');
       setModalOpen(false);
     } finally {
@@ -265,6 +270,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       type="button"
                       onClick={async () => {
                         await removeExpense(item.id);
+                        onRecordOdometerChange(item.vehicleId, item.id, item.odometer, null);
                         onNotify('Gasto removido.');
                       }}
                       aria-label="Excluir"
@@ -364,7 +370,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </label>
               <input
                 type="number"
+                step={1}
                 min={0}
+                max={9999999}
                 value={form.odometer}
                 onChange={(e) => setForm({ ...form, odometer: Number(e.target.value) })}
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"

@@ -268,6 +268,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             const mntCount = maintenances.filter((m) => m.vehicleId === v.id).length;
             const maxRegisteredOdo = getMaxRegisteredOdometer(v.id, fuelLogs, expenses, maintenances);
             const hasHigherOdo = maxRegisteredOdo > v.currentOdometer;
+            const hasLowerMaxOdo = maxRegisteredOdo > 0 && maxRegisteredOdo < v.currentOdometer;
 
             return (
               <article
@@ -353,6 +354,21 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                         <RefreshCw className="h-3 w-3 shrink-0" />
                         <span>Sincronizar km ({formatKm(maxRegisteredOdo)})</span>
                       </button>
+                    )}
+                    {hasLowerMaxOdo && (
+                      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                        Maior registro: <span className="font-mono tabular-nums">{formatKm(maxRegisteredOdo)}</span>{' '}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await updateVehicleOdometer(v.id, maxRegisteredOdo);
+                            onNotify(`Odômetro de ${v.name} ajustado para ${formatKm(maxRegisteredOdo)}.`);
+                          }}
+                          className="font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                        >
+                          Ajustar
+                        </button>
+                      </p>
                     )}
                   </div>
 
@@ -555,6 +571,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               </label>
               <input
                 type="number"
+                step={1}
                 min={0}
                 max={9999999}
                 value={form.currentOdometer}
@@ -648,6 +665,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             <input
               type="number"
               required
+              step={1}
               min={0}
               max={9999999}
               value={odoValue}
