@@ -3,7 +3,7 @@ import { Bike, Camera, Car, Gauge, Pencil, Plus, RefreshCw, Trash2, Zap } from '
 import {
   createVehicle,
   deleteVehicleCascade,
-  getMaxRegisteredOdometer,
+  getMaxOdometerRecord,
   updateVehicle,
   updateVehicleOdometer,
   VehicleInput,
@@ -266,7 +266,8 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             const capUnit = v.propulsion === 'electric' ? 'kWh' : v.propulsion === 'cng' ? 'm³' : 'L';
             const logsCount = fuelLogs.filter((l) => l.vehicleId === v.id).length;
             const mntCount = maintenances.filter((m) => m.vehicleId === v.id).length;
-            const maxRegisteredOdo = getMaxRegisteredOdometer(v.id, fuelLogs, expenses, maintenances);
+            const maxOdoInfo = getMaxOdometerRecord(v.id, fuelLogs, expenses, maintenances);
+            const maxRegisteredOdo = maxOdoInfo.odometer;
             const hasHigherOdo = maxRegisteredOdo > v.currentOdometer;
             const hasLowerMaxOdo = maxRegisteredOdo > 0 && maxRegisteredOdo < v.currentOdometer;
 
@@ -352,23 +353,29 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                         className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-teal-200 dark:border-teal-800/70 bg-teal-50/70 dark:bg-teal-950/30 px-2.5 py-1.5 text-xs font-medium text-teal-800 dark:text-teal-300 hover:bg-teal-100/70 dark:hover:bg-teal-950/50 transition-colors cursor-pointer"
                       >
                         <RefreshCw className="h-3 w-3 shrink-0" />
-                        <span>Sincronizar km ({formatKm(maxRegisteredOdo)})</span>
+                        <span>
+                          Sincronizar km ({formatKm(maxRegisteredOdo)}
+                          {maxOdoInfo.source ? ` · ${maxOdoInfo.source}` : ''})
+                        </span>
                       </button>
                     )}
                     {hasLowerMaxOdo && (
-                      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                        Maior registro: <span className="font-mono tabular-nums">{formatKm(maxRegisteredOdo)}</span>{' '}
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+                        <span>
+                          Maior registro: <strong className="font-mono tabular-nums">{formatKm(maxRegisteredOdo)}</strong>
+                          {maxOdoInfo.source ? ` (${maxOdoInfo.source})` : ''}
+                        </span>
                         <button
                           type="button"
                           onClick={async () => {
                             await updateVehicleOdometer(v.id, maxRegisteredOdo);
                             onNotify(`Odômetro de ${v.name} ajustado para ${formatKm(maxRegisteredOdo)}.`);
                           }}
-                          className="font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                          className="font-semibold text-teal-800 dark:text-teal-300 hover:underline cursor-pointer"
                         >
                           Ajustar
                         </button>
-                      </p>
+                      </div>
                     )}
                   </div>
 
@@ -673,16 +680,17 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               className="w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-base font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
             {odoTarget && (() => {
-              const maxReg = getMaxRegisteredOdometer(odoTarget.id, fuelLogs, expenses, maintenances);
-              if (maxReg <= 0) return null;
+              const maxInfo = getMaxOdometerRecord(odoTarget.id, fuelLogs, expenses, maintenances);
+              if (maxInfo.odometer <= 0) return null;
               return (
-                <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <span>
-                    Maior registro: <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-200">{formatKm(maxReg)}</strong>
+                    Maior registro: <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-200">{formatKm(maxInfo.odometer)}</strong>
+                    {maxInfo.source ? ` (${maxInfo.source})` : ''}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setOdoValue(String(maxReg))}
+                    onClick={() => setOdoValue(String(maxInfo.odometer))}
                     className="font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
                   >
                     Usar este valor

@@ -464,6 +464,11 @@ function AppShell() {
               onNavigate={setView}
               onAddVehicle={handleOpenAddVehicle}
               onAddFuel={handleOpenAddFuel}
+              onSyncOdometer={(vehicleId, odometer) => {
+                void updateVehicleOdometer(vehicleId, odometer).then(() => {
+                  notify(`Odômetro ajustado para ${odometer.toLocaleString('pt-BR')} km.`);
+                });
+              }}
               onLoadSample={() => void handleLoadSample()}
               loadingSample={loadingSample}
             />

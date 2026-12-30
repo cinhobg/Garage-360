@@ -23,6 +23,7 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
+import { getMaxOdometerRecord } from '../../data/firestoreService';
 import {
   AppView,
   ENERGY_LABELS,
@@ -65,6 +66,7 @@ interface DashboardViewProps {
   onNavigate: (view: AppView) => void;
   onAddVehicle: () => void;
   onAddFuel: () => void;
+  onSyncOdometer?: (vehicleId: string, odometer: number) => void;
   onLoadSample: () => void;
   loadingSample: boolean;
 }
@@ -81,6 +83,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onAddVehicle,
   onAddFuel,
+  onSyncOdometer,
   onLoadSample,
   loadingSample,
 }) => {
@@ -89,6 +92,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activePhoto = activeVehicle
     ? vehiclePhotos.find((p) => p.vehicleId === activeVehicle.id)
     : undefined;
+  const activeMaxOdo = useMemo(
+    () =>
+      activeVehicle
+        ? getMaxOdometerRecord(activeVehicle.id, fuelLogs, expenses, maintenances)
+        : { odometer: 0, source: null, date: '' },
+    [activeVehicle, fuelLogs, expenses, maintenances]
+  );
 
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles]);
 
@@ -372,6 +382,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <p className="font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                   {formatKm(activeVehicle.currentOdometer)}
                 </p>
+                {activeMaxOdo.odometer > 0 && activeMaxOdo.odometer !== activeVehicle.currentOdometer && (
+                  <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
+                    Maior registro: <span className="font-mono tabular-nums">{formatKm(activeMaxOdo.odometer)}</span>
+                    {activeMaxOdo.source ? ` (${activeMaxOdo.source})` : ''}{' '}
+                    {onSyncOdometer && (
+                      <button
+                        type="button"
+                        onClick={() => onSyncOdometer(activeVehicle.id, activeMaxOdo.odometer)}
+                        className="font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                      >
+                        Ajustar
+                      </button>
+                    )}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button

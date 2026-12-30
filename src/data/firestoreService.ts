@@ -527,6 +527,35 @@ export function getMaxRegisteredOdometer(
   return max;
 }
 
+export function getMaxOdometerRecord(
+  vehicleId: string,
+  fuelLogs: FuelLog[],
+  expenses: Expense[],
+  maintenances: Maintenance[]
+): { odometer: number; source: 'Abastecimento' | 'Gasto' | 'Manutenção' | null; date: string } {
+  let best = {
+    odometer: 0,
+    source: null as 'Abastecimento' | 'Gasto' | 'Manutenção' | null,
+    date: '',
+  };
+  for (const l of fuelLogs) {
+    if (l.vehicleId === vehicleId && l.odometer > best.odometer) {
+      best = { odometer: l.odometer, source: 'Abastecimento', date: l.date };
+    }
+  }
+  for (const e of expenses) {
+    if (e.vehicleId === vehicleId && e.odometer > best.odometer) {
+      best = { odometer: e.odometer, source: 'Gasto', date: e.date };
+    }
+  }
+  for (const m of maintenances) {
+    if (m.vehicleId === vehicleId && m.odometer > best.odometer) {
+      best = { odometer: m.odometer, source: 'Manutenção', date: m.date };
+    }
+  }
+  return best;
+}
+
 // --- Taxes ---
 export type TaxInput = Omit<TaxRecord, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>;
 
